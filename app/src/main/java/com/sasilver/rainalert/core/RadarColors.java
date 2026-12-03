@@ -63,6 +63,34 @@ public final class RadarColors {
         return out;
     }
 
+    // Single-hue sequential ramp for a dark map: brighter = heavier (no rainbow).
+    private static final int[] RAMP_DBZ = {15, 25, 35, 45, 55};
+    private static final int[] RAMP_ARGB = {0x8C1A4E8A, 0xBF2F86C8, 0xD95FB8EC, 0xF2B5E3FA, 0xFFFFFFFF};
+
+    /** Map colour for a dBZ value, transparent below 15 dBZ (or 10 when includeDrizzle). */
+    public static int rampArgb(int dbz, boolean includeDrizzle) {
+        if (dbz == NONE || dbz < (includeDrizzle ? 10 : 15)) return 0;
+        if (dbz <= RAMP_DBZ[0]) return dbz < 15 ? 0x591A4E8A : RAMP_ARGB[0];
+        for (int i = 1; i < RAMP_DBZ.length; i++) {
+            if (dbz <= RAMP_DBZ[i]) {
+                float t = (dbz - RAMP_DBZ[i - 1]) / (float) (RAMP_DBZ[i] - RAMP_DBZ[i - 1]);
+                return lerp(RAMP_ARGB[i - 1], RAMP_ARGB[i], t);
+            }
+        }
+        return RAMP_ARGB[RAMP_ARGB.length - 1];
+    }
+
+    public static int[] rampStops() { return RAMP_ARGB.clone(); }
+
+    private static int lerp(int a, int b, float t) {
+        int r = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            int ca = (a >>> sh) & 0xff, cb = (b >>> sh) & 0xff;
+            r |= (Math.round(ca + (cb - ca) * t) & 0xff) << sh;
+        }
+        return r;
+    }
+
     /** ARGB for a dBZ value (used for drawing the preview). */
     public static int argbForDbz(int dbz) {
         int i = Math.max(0, Math.min(TABLE.length - 1, dbz - MIN_DBZ));

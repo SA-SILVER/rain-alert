@@ -136,12 +136,22 @@ final class Ui {
         b.setTextColor(primary ? INK : WHITE);
     }
 
-    /** A small rounded "chip" text button. */
-    static TextView chip(Context c, String s) {
+    /** A small rounded "chip" text button with an optional line icon. */
+    static TextView chip(Context c, String s) { return chip(c, s, 0); }
+
+    static TextView chip(Context c, String s, int iconRes) {
         TextView t = text(c, s, 14, medium, WHITE);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(px(c, 14), px(c, 8), px(c, 14), px(c, 8));
-        t.setMinHeight(px(c, 40));
+        t.setPadding(px(c, 16), px(c, 8), px(c, 16), px(c, 8));
+        t.setMinHeight(px(c, 48));
+        if (iconRes != 0) {
+            android.graphics.drawable.Drawable d = c.getDrawable(iconRes).mutate();
+            int sz = px(c, 18);
+            d.setBounds(0, 0, sz, sz);
+            d.setTint(WHITE);
+            t.setCompoundDrawablesRelative(d, null, null, null);
+            t.setCompoundDrawablePadding(px(c, 8));
+        }
         t.setBackground(touch(0x2EFFFFFF, px(c, 20)));
         t.setClickable(true);
         t.setFocusable(true);

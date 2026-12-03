@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private ImageView refresh;
     private MinuteBarsView bars;
     private RadarView radar;
-    private TextView[] tileValue = new TextView[4], tileSub = new TextView[4];
+    private TextView[] tileValue = new TextView[4], tileSub = new TextView[4], zoom = new TextView[3];
     private boolean checking;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -108,10 +108,10 @@ public class MainActivity extends Activity {
         bar.addView(place, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         refresh = Ui.iconButton(this, R.drawable.ic_refresh, "רענון");
         refresh.setOnClickListener(v -> refreshAll());
-        bar.addView(refresh, new LinearLayout.LayoutParams(px(44), px(44)));
+        bar.addView(refresh, new LinearLayout.LayoutParams(px(48), px(48)));
         ImageView gear = Ui.iconButton(this, R.drawable.ic_gear, "הגדרות");
         gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(px(44), px(44));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(px(48), px(48));
         glp.setMarginStart(px(4));
         bar.addView(gear, glp);
         col.addView(bar);
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
         meta.setPadding(0, px(6), 0, 0);
         col.addView(meta);
 
-        insideChip = Ui.chip(this, "🏠  אני בפנים");
+        insideChip = Ui.chip(this, "אני בפנים", R.drawable.ic_house);
         insideChip.setOnClickListener(v -> chooseInside());
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = px(14);
@@ -169,9 +169,33 @@ public class MainActivity extends Activity {
 
         // radar
         LinearLayout rc = Ui.card(this);
-        rc.addView(Ui.cardTitle(this, "מכ״ם"));
+        LinearLayout rhead = new LinearLayout(this);
+        rhead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView rt = Ui.cardTitle(this, "מכ״ם");
+        rhead.addView(rt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        String[] zl = {"20 ק״מ", "45 ק״מ", "90 ק״מ"};
+        double[] zv = {20, 45, 90};
+        for (int i = 0; i < 3; i++) {
+            final int zi = i;
+            TextView z = Ui.text(this, zl[i], 12.5f, Ui.regular, Ui.WHITE);
+            z.setGravity(Gravity.CENTER);
+            z.setPadding(px(10), px(6), px(10), px(6));
+            z.setMinHeight(px(44));
+            z.setMinWidth(px(48));
+            z.setClickable(true);
+            z.setFocusable(true);
+            z.setContentDescription("טווח מפה " + zl[i]);
+            z.setOnClickListener(v -> { radar.setRadiusKm(zv[zi]); styleZoom(zi); });
+            zoom[i] = z;
+            LinearLayout.LayoutParams zlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            zlp.setMarginStart(px(4));
+            rhead.addView(z, zlp);
+        }
+        rhead.setPadding(0, 0, 0, px(8));
+        rc.addView(rhead);
         radar = new RadarView(this);
         rc.addView(radar);
+        styleZoom(1);
         LinearLayout legend = new LinearLayout(this);
         legend.setGravity(Gravity.CENTER_VERTICAL);
         legend.setPadding(0, px(12), 0, 0);
@@ -179,15 +203,15 @@ public class MainActivity extends Activity {
         View grad = new View(this);
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT,
-                new int[]{0xFF88DDEE, 0xFF1BAEE2, 0xFF0077AA, 0xFFFFC500, 0xFFD91B00});
+                com.sasilver.rainalert.core.RadarColors.rampStops());
         gd.setCornerRadius(px(4));
         grad.setBackground(gd);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, px(7), 1);
         glp.setMargins(px(10), 0, px(10), 0);
         legend.addView(grad, glp);
-        legend.addView(Ui.text(this, "עז", 12.5f, Ui.regular, Ui.SOFT));
+        legend.addView(Ui.text(this, "חזק", 12.5f, Ui.regular, Ui.SOFT));
         rc.addView(legend);
-        rc.addView(Ui.text(this, "הנקודה הצהובה היא אתה. מה שבתוך העיגול המקווקו יגיע אליך ברבע השעה הקרובה.", 12.5f, Ui.regular, Ui.FAINT));
+        rc.addView(Ui.text(this, "הנקודה הצהובה היא אתה. גשם בתוך העיגול המקווקו יגיע אליך ברבע השעה הקרובה. הקש על המפה כדי לעצור או להפעיל את התנועה.", 12.5f, Ui.regular, Ui.FAINT));
         col.addView(rc);
 
         // detail tiles
@@ -225,6 +249,15 @@ public class MainActivity extends Activity {
         verT.setPadding(0, px(22), 0, 0);
         verT.setOnClickListener(v -> checkUpdate(true));
         col.addView(verT);
+    }
+
+    private void styleZoom(int sel) {
+        for (int i = 0; i < zoom.length; i++) {
+            boolean on = i == sel;
+            zoom[i].setBackground(on ? Ui.round(0x40FFFFFF, px(16)) : null);
+            zoom[i].setTypeface(on ? Ui.medium : Ui.regular);
+            zoom[i].setSelected(on);
+        }
     }
 
     // ---- lifecycle -------------------------------------------------------------------------

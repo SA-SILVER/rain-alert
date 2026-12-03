@@ -65,7 +65,7 @@ public class SettingsActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView back = Ui.iconButton(this, R.drawable.ic_back, "חזרה");
         back.setOnClickListener(v -> finish());
-        head.addView(back, new LinearLayout.LayoutParams(px(44), px(44)));
+        head.addView(back, new LinearLayout.LayoutParams(px(48), px(48)));
         TextView title = Ui.text(this, "הגדרות", 30, Ui.light, Ui.WHITE);
         title.setPadding(px(8), 0, 0, 0);
         head.addView(title);
@@ -91,14 +91,14 @@ public class SettingsActivity extends Activity {
         placesList = new LinearLayout(this);
         placesList.setOrientation(LinearLayout.VERTICAL);
         col.addView(placesList);
-        TextView add = Ui.chip(this, "＋ שמירת המיקום הנוכחי");
+        TextView add = Ui.chip(this, "שמירת המיקום הנוכחי", R.drawable.ic_plus);
         add.setOnClickListener(v -> addPlace());
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         alp.topMargin = px(6);
         col.addView(add, alp);
         sleepSwitch = sw();
         sleepSwitch.setOnCheckedChangeListener((v, on) -> { if (!binding) { Prefs.setSleepOn(this, on); render(); } });
-        sleepTimes = Ui.chip(this, "");
+        sleepTimes = Ui.chip(this, "", R.drawable.ic_moon);
         sleepTimes.setOnClickListener(v -> pickSleep());
         col.addView(row("שעות שינה", null, sleepSwitch));
         col.addView(sleepTimes, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -150,7 +150,7 @@ public class SettingsActivity extends Activity {
         int th = Prefs.threshold(this);
         selectSeg(sens, th == 10 ? 0 : th == 30 ? 2 : 1);
         selectSeg(modes, Prefs.roofMode(this) == 1 ? 0 : 1);
-        sleepTimes.setText("🌙  " + Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
+        sleepTimes.setText(Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
         sleepTimes.setVisibility(Prefs.sleepOn(this) ? View.VISIBLE : View.GONE);
 
         boolean ignoring = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
@@ -170,7 +170,7 @@ public class SettingsActivity extends Activity {
                 TextView del = Ui.text(this, "הסרה", 14, Ui.medium, 0xFFFFC9C2);
                 del.setPadding(px(12), px(10), px(12), px(10));
                 del.setOnClickListener(v -> deletePlace(idx));
-                placesList.addView(row("📍 " + a.getJSONObject(i).getString("n"), null, del));
+                placesList.addView(row(a.getJSONObject(i).getString("n"), null, del));
             }
         } catch (Exception ignored) {}
         verT.setText(verT.getText().toString().split(" · ")[0] + (Updater.state.isEmpty() ? " · מתעדכנת לבד" : " · " + Updater.state));

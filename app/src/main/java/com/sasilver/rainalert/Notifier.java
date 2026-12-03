@@ -67,7 +67,7 @@ final class Notifier {
         if (!quiet) {
             PendingIntent inside = PendingIntent.getBroadcast(c, 5, new Intent(c, RoofActionReceiver.class),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            b.addAction(new Notification.Action.Builder(null, "🏠 אני בפנים – שקט לשעה", inside).build());
+            b.addAction(new Notification.Action.Builder(null, "אני בפנים, שקט לשעה", inside).build());
         }
         Notification n = b.build();
         try { c.getSystemService(NotificationManager.class).notify(ID_ALERT, n); }

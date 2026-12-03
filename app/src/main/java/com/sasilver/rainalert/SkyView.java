@@ -24,8 +24,14 @@ final class SkyView extends View {
     private long lastFrame;
     private boolean running;
 
+    private final boolean still;
+
     SkyView(Context c) {
         super(c);
+        float scale = 1f;
+        try { scale = android.provider.Settings.Global.getFloat(c.getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f); } catch (Exception ignored) {}
+        still = scale == 0f; // respect "remove animations"
         dp = c.getResources().getDisplayMetrics().density;
         sx = new float[70]; sy = new float[70]; sp = new float[70];
         for (int i = 0; i < sx.length; i++) {
@@ -129,7 +135,7 @@ final class SkyView extends View {
             }
             animate = true;
         }
-        if (animate && running) postInvalidateOnAnimation();
+        if (animate && running && !still) postInvalidateOnAnimation();
         else lastFrame = 0;
     }
 }

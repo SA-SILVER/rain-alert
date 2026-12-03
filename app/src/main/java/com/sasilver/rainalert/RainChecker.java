@@ -17,6 +17,7 @@ final class RainChecker {
     static final class Outcome {
         Nowcast.Result result;
         RadarGrid latest;
+        java.util.List<RadarGrid> frames;
         double ux, uy, kmPerPx, lat, lon;
         String status, detail, roof;
         boolean ok;
@@ -42,6 +43,7 @@ final class RainChecker {
             Nowcast.Result r = Nowcast.analyze(f.grids, f.ux, f.uy, f.kmPerPx, now / 1000, Prefs.threshold(c));
             o.result = r;
             o.latest = f.grids.get(f.grids.size() - 1);
+            o.frames = f.grids;
             o.ux = f.ux; o.uy = f.uy; o.kmPerPx = f.kmPerPx;
             o.lat = loc.getLatitude(); o.lon = loc.getLongitude();
             o.status = statusText(r);
@@ -78,7 +80,7 @@ final class RainChecker {
             Prefs.setLastRainyAt(c, st.lastRainyAt);
             Prefs.setEventLevel(c, st.eventLevel);
             if (level == AlertPolicy.LOUD) Notifier.rainAlert(c, o.status, o.detail, false);
-            else if (level == AlertPolicy.SILENT) Notifier.rainAlert(c, o.status, o.detail + "\n🏠 התראה שקטה – " + roof, true);
+            else if (level == AlertPolicy.SILENT) Notifier.rainAlert(c, o.status, o.detail + "\nהתראה שקטה: " + roof, true);
         }
         return o;
     }
