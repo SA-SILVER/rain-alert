@@ -38,9 +38,14 @@ jobs:
           fi
 
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.sig.outputs.ready == 'true'
         with:
           gradle-version: '8.9'
+
+      - name: Test build (no signing secret yet)
+        if: steps.sig.outputs.ready != 'true'
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug 2>&1 | tee build.log
 
       - name: Build signed APK
         if: steps.sig.outputs.ready == 'true'
@@ -50,9 +55,22 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: rainalert
         run: |
-          gradle --no-daemon --stacktrace assembleRelease
+          set -o pipefail
+          gradle --no-daemon assembleRelease 2>&1 | tee build.log
           cp app/build/outputs/apk/release/app-release.apk rain-alert.apk
           ls -la rain-alert.apk
+
+      - name: Report build errors as annotations
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          grep -nE "error:|e: |FAILURE|What went wrong|Execution failed|> " build.log | head -40 > errs.txt || true
+          i=0
+          while IFS= read -r line && [ $i -lt 9 ]; do
+            echo "::error::${line:0:900}"
+            i=$((i+1))
+          done < errs.txt
+          tail -c 3000 build.log | tr '\n' '~' | sed 's/~/%0A/g' | sed 's/^/::error title=tail::/' ; echo
 
       - name: Publish release
         if: steps.sig.outputs.ready == 'true'
