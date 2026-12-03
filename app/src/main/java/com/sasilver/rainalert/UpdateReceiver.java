@@ -13,7 +13,10 @@ public class UpdateReceiver extends BroadcastReceiver {
             @SuppressWarnings("deprecation") Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { c.startActivity(confirm); } catch (Exception ignored) {}
+                if (MainActivity.visible) {
+                    try { c.startActivity(confirm); return; } catch (Exception ignored) {}
+                }
+                Notifier.updateReady(c, confirm); // app is in the background: ask via a notification
             }
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             Updater.state = "העדכון לא הותקן – אנסה שוב בפתיחה הבאה";

@@ -87,6 +87,21 @@ final class Notifier {
         catch (Exception ignored) {}
     }
 
+    static void updateReady(Context c, Intent confirm) {
+        channels(c);
+        PendingIntent pi = PendingIntent.getActivity(c, 9, confirm,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, CH_QUIET)
+                .setSmallIcon(R.drawable.ic_stat_rain)
+                .setContentTitle("גרסה חדשה של התראת גשם מוכנה")
+                .setContentText("הקש כדי לאשר את העדכון (פעם אחת בלבד)")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build();
+        try { c.getSystemService(NotificationManager.class).notify(4, n); }
+        catch (Exception ignored) {}
+    }
+
     static void clearRestart(Context c) {
         c.getSystemService(NotificationManager.class).cancel(ID_RESTART);
     }
