@@ -46,6 +46,13 @@ final class Prefs {
     static String lastRoof(Context c) { return sp(c).getString("lastRoof", ""); }
     static void setLastRoof(Context c, String v) { sp(c).edit().putString("lastRoof", v).apply(); }
 
+    /** Minutes until rain from the last successful check: -1 dry, -2 unknown. */
+    static int lastMinutes(Context c) { return sp(c).getInt("lastMinutes", -2); }
+    static int lastPeak(Context c) { return sp(c).getInt("lastPeak", -128); }
+    static void setLastForecast(Context c, int minutes, int peak) {
+        sp(c).edit().putInt("lastMinutes", minutes).putInt("lastPeak", peak).apply();
+    }
+
     static long lastCheckAt(Context c) { return sp(c).getLong("lastCheckAt", 0); }
     static String lastStatus(Context c) { return sp(c).getString("lastStatus", ""); }
     static String lastDetail(Context c) { return sp(c).getString("lastDetail", ""); }

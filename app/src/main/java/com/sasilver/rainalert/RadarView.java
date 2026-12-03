@@ -55,10 +55,10 @@ final class RadarView extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), cx = w / 2f, cy = w / 2f, rad = w / 2f - 2 * dp;
         p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.rgb(236, 242, 248));
+        p.setColor(0x22FFFFFF);
         c.drawCircle(cx, cy, rad, p);
         if (crop == null) {
-            p.setColor(Color.GRAY);
+            p.setColor(0xCCFFFFFF);
             p.setTextSize(15 * dp);
             p.setTextAlign(Paint.Align.CENTER);
             c.drawText("תמונת המכ\"ם תופיע אחרי בדיקה", cx, cy, p);
@@ -77,7 +77,7 @@ final class RadarView extends View {
         // rings
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.2f * dp);
-        p.setColor(Color.argb(140, 60, 70, 90));
+        p.setColor(0x80FFFFFF);
         float k = rad / (float) RADIUS_KM;
         c.drawCircle(cx, cy, 10 * k, p);
         c.drawCircle(cx, cy, 25 * k, p);
@@ -99,7 +99,7 @@ final class RadarView extends View {
             float len = (float) Math.min(rad * 0.45, result.speedKmh / 60.0 * 15 * k + 18 * dp);
             float ex = cx + (float) Math.sin(ang) * len, ey = cy - (float) Math.cos(ang) * len;
             float sx = cx - (float) Math.sin(ang) * len, sy = cy + (float) Math.cos(ang) * len;
-            p.setColor(Color.rgb(30, 60, 120));
+            p.setColor(0xF0FFFFFF);
             p.setStrokeWidth(3 * dp);
             p.setStyle(Paint.Style.STROKE);
             c.drawLine(sx, sy, ex, ey, p);

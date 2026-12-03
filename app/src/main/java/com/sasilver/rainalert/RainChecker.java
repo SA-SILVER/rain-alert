@@ -50,10 +50,12 @@ final class RainChecker {
             o.status = "אין חיבור לנתוני המכ\"ם";
             o.detail = "אנסה שוב בבדיקה הבאה.";
             Prefs.saveStatus(c, now, o.status, o.detail);
+            Prefs.setLastForecast(c, -2, -128);
             last = o;
             return o;
         }
         Prefs.saveStatus(c, now, o.status, o.detail);
+        Prefs.setLastForecast(c, o.result.stale ? -2 : o.result.minutesUntilRain, o.result.peakDbz);
         String roof = Roof.reason(c, loc, now);
         o.roof = roof;
         Prefs.setLastRoof(c, roof == null ? "" : roof);

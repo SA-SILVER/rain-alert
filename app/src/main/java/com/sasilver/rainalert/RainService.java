@@ -79,9 +79,22 @@ public class RainService extends Service {
                 Notifier.updateOngoing(this, "הבדיקה נכשלה, אנסה שוב בעוד כמה דקות");
             } finally {
                 if (Prefs.enabled(this)) scheduleAlarm(this, INTERVAL_MS);
+                maybeUpdateInBackground();
                 if (wl.isHeld()) wl.release();
             }
         });
+    }
+
+    private static long lastUpdateCheck;
+
+    /** Every few hours, update quietly while the app isn't on screen. */
+    private void maybeUpdateInBackground() {
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheck < 6 * 60 * 60_000L || MainActivity.visible) return;
+        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return; // could not restart itself afterwards
+        lastUpdateCheck = now;
+        Updater.check(this, true, null);
     }
 
     @Override public void onDestroy() {

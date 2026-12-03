@@ -1,6 +1,5 @@
 package com.sasilver.rainalert;
 
-import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -27,9 +26,11 @@ final class Updater {
     private Updater() {}
 
     static final String LATEST = "https://api.github.com/repos/SA-SILVER/rain-alert/releases/latest";
-    private static final long MIN_INTERVAL_MS = 10 * 60_000L;
+    private static final long MIN_INTERVAL_MS = 60_000L;
     private static long lastCheck;
     static volatile String state = "";
+    private static byte[] pendingApk;
+    private static String pendingTag;
 
     interface Listener { void onState(String text, boolean needsPermission); }
 
@@ -38,18 +39,32 @@ final class Updater {
         catch (Exception e) { return Long.MAX_VALUE; }
     }
 
-    /** Runs on a background thread; listener is called on that thread. */
-    static void check(Activity a, boolean force, Listener l) {
+    private static void say(Listener l, String text, boolean perm) {
+        state = text;
+        if (l != null) l.onState(text, perm);
+    }
+
+    /**
+     * Checks GitHub for a newer release and downloads it in the background.
+     * While the app is on screen the install waits until the user leaves it
+     * (installing closes the app); otherwise it installs right away.
+     */
+    static void check(Context ctx, boolean force, Listener l) {
         long now = System.currentTimeMillis();
         if (!force && now - lastCheck < MIN_INTERVAL_MS) return;
         lastCheck = now;
-        Context c = a.getApplicationContext();
+        Context c = ctx.getApplicationContext();
         new Thread(() -> {
             try {
                 JSONObject rel = new JSONObject(new String(download(LATEST, 1_000_000), "UTF-8"));
                 String tag = rel.getString("tag_name");                 // v1.0.N
                 long code = Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1));
-                if (code <= currentCode(c)) { state = "מעודכן"; l.onState(state, false); return; }
+                if (code <= currentCode(c)) { say(l, "מעודכן", false); return; }
+                String ver = tag.substring(1);
+                if (pendingApk != null && tag.equals(pendingTag)) {
+                    say(l, "גרסה " + ver + " מוכנה – תותקן כשתצא מהאפליקציה", false);
+                    return;
+                }
                 String url = null;
                 JSONArray assets = rel.getJSONArray("assets");
                 for (int i = 0; i < assets.length(); i++) {
@@ -58,19 +73,32 @@ final class Updater {
                 }
                 if (url == null || !url.startsWith("https://github.com/SA-SILVER/rain-alert/")) return;
                 if (!c.getPackageManager().canRequestPackageInstalls()) {
-                    state = "יש גרסה חדשה (" + tag.substring(1) + ")";
-                    l.onState(state, true);
+                    say(l, "יש גרסה חדשה (" + ver + ")", true);
                     return;
                 }
-                state = "מוריד גרסה " + tag.substring(1) + "...";
-                l.onState(state, false);
+                say(l, "מוריד גרסה " + ver + "...", false);
                 byte[] apk = download(url, 30_000_000);
-                install(c, apk);
-                state = "מתקין גרסה " + tag.substring(1) + "...";
-                l.onState(state, false);
+                synchronized (Updater.class) { pendingApk = apk; pendingTag = tag; }
+                if (MainActivity.visible) {
+                    say(l, "גרסה " + ver + " מוכנה – תותקן כשתצא מהאפליקציה", false);
+                } else {
+                    installPending(c);
+                }
             } catch (Exception e) {
                 state = "";
             }
+        }).start();
+    }
+
+    /** Installs a downloaded update, if there is one. Safe to call from the UI thread. */
+    static void installPending(Context ctx) {
+        final byte[] apk;
+        synchronized (Updater.class) { apk = pendingApk; pendingApk = null; pendingTag = null; }
+        if (apk == null) return;
+        Context c = ctx.getApplicationContext();
+        new Thread(() -> {
+            try { install(c, apk); state = "מתקין עדכון..."; }
+            catch (Exception e) { state = ""; }
         }).start();
     }
 

@@ -37,6 +37,9 @@ public final class Nowcast {
         /** True if the nearest rain is moving toward the user. */
         public boolean approaching;
         public int threshold;
+        /** Strongest dBZ expected at the user for each minute 0..LOOKAHEAD (NONE = dry). */
+        public int[] minuteDbz = new int[LOOKAHEAD_MIN + 1];
+        { java.util.Arrays.fill(minuteDbz, RadarColors.NONE); }
 
         public boolean rainExpected() { return !stale && minutesUntilRain >= 0; }
     }
@@ -80,6 +83,7 @@ public final class Nowcast {
             double sy = uy - res.vy * horizon;
             double r = res.motionKnown ? 1.5 + 0.12 * horizon : 2.0 + 0.15 * horizon;
             int v = maxInDisc(last, sx, sy, r / kmPerPx); // r is in km
+            res.minuteDbz[m] = res.stale ? RadarColors.NONE : v;
             if (v != RadarColors.NONE && v >= thresholdDbz) {
                 if (res.minutesUntilRain < 0) res.minutesUntilRain = m;
                 if (res.peakDbz == RadarColors.NONE || v > res.peakDbz) res.peakDbz = v;
