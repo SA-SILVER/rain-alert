@@ -12,6 +12,7 @@ final class Notifier {
 
     static final String CH_ALERT = "rain_alerts";
     static final String CH_SERVICE = "rain_service";
+    static final String CH_QUIET = "rain_alerts_quiet";
     static final int ID_SERVICE = 1;
     static final int ID_ALERT = 2;
     static final int ID_RESTART = 3;
@@ -22,6 +23,9 @@ final class Notifier {
         a.setDescription("התראה כשגשם עומד להתחיל במקום שבו אתה נמצא");
         a.enableVibration(true);
         nm.createNotificationChannel(a);
+        NotificationChannel q = new NotificationChannel(CH_QUIET, "התראות גשם שקטות (קורת גג)", NotificationManager.IMPORTANCE_LOW);
+        q.setDescription("התראה בלי צליל ורטט כשאתה בבית, ישן או תחת קורת גג");
+        nm.createNotificationChannel(q);
         NotificationChannel s = new NotificationChannel(CH_SERVICE, "בדיקה ברקע", NotificationManager.IMPORTANCE_LOW);
         s.setDescription("הודעה קבועה שמראה שהבדיקה ברקע פועלת");
         s.setShowBadge(false);
@@ -51,16 +55,21 @@ final class Notifier {
         catch (Exception ignored) {}
     }
 
-    static void rainAlert(Context c, String title, String detail) {
-        Notification n = new Notification.Builder(c, CH_ALERT)
+    static void rainAlert(Context c, String title, String detail, boolean quiet) {
+        Notification.Builder b = new Notification.Builder(c, quiet ? CH_QUIET : CH_ALERT)
                 .setSmallIcon(R.drawable.ic_stat_rain)
                 .setContentTitle("☔ " + title)
                 .setContentText(detail)
                 .setStyle(new Notification.BigTextStyle().bigText(detail))
                 .setContentIntent(openApp(c))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setAutoCancel(true)
-                .build();
+                .setAutoCancel(true);
+        if (!quiet) {
+            PendingIntent inside = PendingIntent.getBroadcast(c, 5, new Intent(c, RoofActionReceiver.class),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(new Notification.Action.Builder(null, "🏠 אני בפנים – שקט לשעה", inside).build());
+        }
+        Notification n = b.build();
         try { c.getSystemService(NotificationManager.class).notify(ID_ALERT, n); }
         catch (Exception ignored) {}
     }

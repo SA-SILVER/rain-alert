@@ -102,6 +102,28 @@ public class NowcastTest {
         r = Nowcast.analyze(moving(drizzle, 10, 0, tLast), UX, UY, KM, now, 10);
         check(r.minutesUntilRain == 0, "drizzle counted at threshold 10");
 
+        // ---- alert policy ("קורת גג") ----
+        long T = 1_000_000_000L, MIN = 60_000L;
+        AlertPolicy.State st = new AlertPolicy.State(0, 0);
+        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.LOUD) == AlertPolicy.LOUD, "first rain -> loud alert");
+        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "same event -> no repeat");
+        check(AlertPolicy.onCheck(st, false, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "dry -> nothing");
+        check(AlertPolicy.onCheck(st, true, T + 30 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "short gap -> same event");
+        check(AlertPolicy.onCheck(st, true, T + 80 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "after 40+ min dry -> new alert");
+        st = new AlertPolicy.State(0, 0);
+        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.NONE) == AlertPolicy.NONE, "under roof, mode none -> no alert");
+        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "left the roof, rain still coming -> loud");
+        st = new AlertPolicy.State(0, 0);
+        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.SILENT) == AlertPolicy.SILENT, "under roof, silent mode -> silent alert");
+        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.SILENT) == AlertPolicy.NONE, "silent not repeated");
+        check(AlertPolicy.onCheck(st, true, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "silent then outside -> loud");
+        check(AlertPolicy.inWindow(23 * 60 + 30, 23 * 60, 7 * 60) && AlertPolicy.inWindow(3 * 60, 23 * 60, 7 * 60)
+                && !AlertPolicy.inWindow(12 * 60, 23 * 60, 7 * 60) && !AlertPolicy.inWindow(7 * 60, 23 * 60, 7 * 60),
+                "sleep window across midnight");
+        check(AlertPolicy.inWindow(14 * 60, 13 * 60, 15 * 60) && !AlertPolicy.inWindow(15 * 60, 13 * 60, 15 * 60), "daytime window");
+        double dm = AlertPolicy.distanceM(32.0800, 34.7800, 32.0809, 34.7800);
+        check(Math.abs(dm - 100) < 3, "distance ≈ 100 m (" + Math.round(dm) + ")");
+
         // timing
         List<RadarGrid> fr = moving(many, 50, 45, tLast);
         long t0 = System.nanoTime();

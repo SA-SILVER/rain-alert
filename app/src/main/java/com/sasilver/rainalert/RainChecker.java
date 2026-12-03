@@ -3,6 +3,7 @@ package com.sasilver.rainalert;
 import android.content.Context;
 import android.location.Location;
 
+import com.sasilver.rainalert.core.AlertPolicy;
 import com.sasilver.rainalert.core.Nowcast;
 import com.sasilver.rainalert.core.RadarColors;
 import com.sasilver.rainalert.core.RadarGrid;
@@ -13,14 +14,11 @@ import java.util.Locale;
 final class RainChecker {
     private RainChecker() {}
 
-    /** A new alert is sent only after this long without any rain forecast. */
-    static final long QUIET_GAP_MS = 40 * 60_000L;
-
     static final class Outcome {
         Nowcast.Result result;
         RadarGrid latest;
         double ux, uy, kmPerPx;
-        String status, detail;
+        String status, detail, roof;
         boolean ok;
     }
 
@@ -56,12 +54,18 @@ final class RainChecker {
             return o;
         }
         Prefs.saveStatus(c, now, o.status, o.detail);
+        String roof = Roof.reason(c, loc, now);
+        o.roof = roof;
+        Prefs.setLastRoof(c, roof == null ? "" : roof);
         last = o;
 
-        if (o.result.rainExpected()) {
-            boolean freshEvent = now - Prefs.lastRainyAt(c) > QUIET_GAP_MS;
-            Prefs.setLastRainyAt(c, now);
-            if (freshEvent && !manual) Notifier.rainAlert(c, o.status, o.detail);
+        if (!manual) {
+            AlertPolicy.State st = new AlertPolicy.State(Prefs.lastRainyAt(c), Prefs.eventLevel(c));
+            int level = AlertPolicy.onCheck(st, o.result.rainExpected(), now, Roof.desiredLevel(c, roof));
+            Prefs.setLastRainyAt(c, st.lastRainyAt);
+            Prefs.setEventLevel(c, st.eventLevel);
+            if (level == AlertPolicy.LOUD) Notifier.rainAlert(c, o.status, o.detail, false);
+            else if (level == AlertPolicy.SILENT) Notifier.rainAlert(c, o.status, o.detail + "\n🏠 התראה שקטה – " + roof, true);
         }
         return o;
     }

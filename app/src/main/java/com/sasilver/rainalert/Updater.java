@@ -1,0 +1,131 @@
+package com.sasilver.rainalert;
+
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * Self-update from this app's own GitHub releases, checked when the app is opened.
+ * Android itself refuses an update that isn't signed with the same key, so only
+ * builds made with the owner's signing key can replace the app.
+ * The first update asks for confirmation; after that Android 12+ installs silently.
+ */
+final class Updater {
+    private Updater() {}
+
+    static final String LATEST = "https://api.github.com/repos/SA-SILVER/rain-alert/releases/latest";
+    private static final long MIN_INTERVAL_MS = 10 * 60_000L;
+    private static long lastCheck;
+    static volatile String state = "";
+
+    interface Listener { void onState(String text, boolean needsPermission); }
+
+    static long currentCode(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode(); }
+        catch (Exception e) { return Long.MAX_VALUE; }
+    }
+
+    /** Runs on a background thread; listener is called on that thread. */
+    static void check(Activity a, boolean force, Listener l) {
+        long now = System.currentTimeMillis();
+        if (!force && now - lastCheck < MIN_INTERVAL_MS) return;
+        lastCheck = now;
+        Context c = a.getApplicationContext();
+        new Thread(() -> {
+            try {
+                JSONObject rel = new JSONObject(new String(download(LATEST, 1_000_000), "UTF-8"));
+                String tag = rel.getString("tag_name");                 // v1.0.N
+                long code = Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1));
+                if (code <= currentCode(c)) { state = "מעודכן"; l.onState(state, false); return; }
+                String url = null;
+                JSONArray assets = rel.getJSONArray("assets");
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject as = assets.getJSONObject(i);
+                    if ("rain-alert.apk".equals(as.getString("name"))) url = as.getString("browser_download_url");
+                }
+                if (url == null || !url.startsWith("https://github.com/SA-SILVER/rain-alert/")) return;
+                if (!c.getPackageManager().canRequestPackageInstalls()) {
+                    state = "יש גרסה חדשה (" + tag.substring(1) + ")";
+                    l.onState(state, true);
+                    return;
+                }
+                state = "מוריד גרסה " + tag.substring(1) + "...";
+                l.onState(state, false);
+                byte[] apk = download(url, 30_000_000);
+                install(c, apk);
+                state = "מתקין גרסה " + tag.substring(1) + "...";
+                l.onState(state, false);
+            } catch (Exception e) {
+                state = "";
+            }
+        }).start();
+    }
+
+    private static void install(Context c, byte[] apk) throws IOException {
+        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(c.getPackageName());
+        p.setSize(apk.length);
+        if (Build.VERSION.SDK_INT >= 31) {
+            p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+        int id = pi.createSession(p);
+        try (PackageInstaller.Session s = pi.openSession(id)) {
+            try (OutputStream out = s.openWrite("base.apk", 0, apk.length)) {
+                out.write(apk);
+                s.fsync(out);
+            }
+            Intent i = new Intent(c, UpdateReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent status = PendingIntent.getBroadcast(c, 7, i, flags);
+            s.commit(status.getIntentSender());
+        }
+    }
+
+    private static byte[] download(String url, int max) throws IOException {
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(30000);
+            h.setRequestProperty("User-Agent", "RainAlert-updater");
+            h.setRequestProperty("Accept", url.contains("api.github.com") ? "application/vnd.github+json" : "application/octet-stream");
+            try {
+                int code = h.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String next = h.getHeaderField("Location");
+                    if (next == null || !next.startsWith("https://")) throw new IOException("bad redirect");
+                    url = next;
+                    continue;
+                }
+                if (code != 200) throw new IOException("HTTP " + code);
+                try (InputStream in = h.getInputStream()) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        bo.write(buf, 0, r);
+                        if (bo.size() > max) throw new IOException("too large");
+                    }
+                    return bo.toByteArray();
+                }
+            } finally {
+                h.disconnect();
+            }
+        }
+        throw new IOException("too many redirects");
+    }
+}

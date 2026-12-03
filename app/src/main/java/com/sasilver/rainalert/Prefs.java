@@ -21,6 +21,31 @@ final class Prefs {
     static long lastRainyAt(Context c) { return sp(c).getLong("lastRainyAt", 0); }
     static void setLastRainyAt(Context c, long v) { sp(c).edit().putLong("lastRainyAt", v).apply(); }
 
+    static int eventLevel(Context c) { return sp(c).getInt("eventLevel", 0); }
+    static void setEventLevel(Context c, int v) { sp(c).edit().putInt("eventLevel", v).apply(); }
+
+    // ---- "קורת גג" (under a roof) ----
+    /** 0 = no alerts at all, 1 = silent alert. */
+    static int roofMode(Context c) { return sp(c).getInt("roofMode", 1); }
+    static void setRoofMode(Context c, int v) { sp(c).edit().putInt("roofMode", v).apply(); }
+
+    /** Manual "I'm inside" until this time (ms), Long.MAX_VALUE = until cancelled. */
+    static long roofUntil(Context c) { return sp(c).getLong("roofUntil", 0); }
+    static void setRoofUntil(Context c, long v) { sp(c).edit().putLong("roofUntil", v).apply(); }
+
+    static boolean sleepOn(Context c) { return sp(c).getBoolean("sleepOn", false); }
+    static void setSleepOn(Context c, boolean v) { sp(c).edit().putBoolean("sleepOn", v).apply(); }
+    static int sleepFrom(Context c) { return sp(c).getInt("sleepFrom", 23 * 60); }
+    static int sleepTo(Context c) { return sp(c).getInt("sleepTo", 7 * 60); }
+    static void setSleep(Context c, int from, int to) { sp(c).edit().putInt("sleepFrom", from).putInt("sleepTo", to).apply(); }
+
+    /** Saved places as JSON: [{"n":"בית","lat":..,"lon":..}] – stored only on this phone. */
+    static String places(Context c) { return sp(c).getString("places", "[]"); }
+    static void setPlaces(Context c, String json) { sp(c).edit().putString("places", json).apply(); }
+
+    static String lastRoof(Context c) { return sp(c).getString("lastRoof", ""); }
+    static void setLastRoof(Context c, String v) { sp(c).edit().putString("lastRoof", v).apply(); }
+
     static long lastCheckAt(Context c) { return sp(c).getLong("lastCheckAt", 0); }
     static String lastStatus(Context c) { return sp(c).getString("lastStatus", ""); }
     static String lastDetail(Context c) { return sp(c).getString("lastDetail", ""); }

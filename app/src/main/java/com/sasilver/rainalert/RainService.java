@@ -73,7 +73,8 @@ public class RainService extends Service {
             try {
                 RainChecker.Outcome o = RainChecker.check(this, false);
                 String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-                Notifier.updateOngoing(this, o.status + " · נבדק ב-" + time);
+                String roof = o.roof != null ? " · 🏠 " + o.roof : "";
+                Notifier.updateOngoing(this, o.status + " · נבדק ב-" + time + roof);
             } catch (Throwable t) {
                 Notifier.updateOngoing(this, "הבדיקה נכשלה, אנסה שוב בעוד כמה דקות");
             } finally {
