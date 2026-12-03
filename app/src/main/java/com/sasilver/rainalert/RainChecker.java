@@ -1,0 +1,102 @@
+package com.sasilver.rainalert;
+
+import android.content.Context;
+import android.location.Location;
+
+import com.sasilver.rainalert.core.Nowcast;
+import com.sasilver.rainalert.core.RadarColors;
+import com.sasilver.rainalert.core.RadarGrid;
+
+import java.util.Locale;
+
+/** One check: location -> radar -> nowcast -> (maybe) notification. */
+final class RainChecker {
+    private RainChecker() {}
+
+    /** A new alert is sent only after this long without any rain forecast. */
+    static final long QUIET_GAP_MS = 40 * 60_000L;
+
+    static final class Outcome {
+        Nowcast.Result result;
+        RadarGrid latest;
+        double ux, uy, kmPerPx;
+        String status, detail;
+        boolean ok;
+    }
+
+    static volatile Outcome last;
+
+    static synchronized Outcome check(Context c, boolean manual) {
+        Outcome o = new Outcome();
+        long now = System.currentTimeMillis();
+        Location loc = LocationHelper.get(c, 15000);
+        if (loc == null) {
+            o.status = "אין מיקום כרגע";
+            o.detail = LocationHelper.hasPermission(c)
+                    ? "ודא שהמיקום בטלפון פועל. אם הטלפון הופעל מחדש – פתח את האפליקציה פעם אחת."
+                    : "צריך לאשר לאפליקציה גישה למיקום.";
+            Prefs.saveStatus(c, now, o.status, o.detail);
+            last = o;
+            return o;
+        }
+        try {
+            RadarClient.Frames f = RadarClient.load(loc.getLatitude(), loc.getLongitude());
+            Nowcast.Result r = Nowcast.analyze(f.grids, f.ux, f.uy, f.kmPerPx, now / 1000, Prefs.threshold(c));
+            o.result = r;
+            o.latest = f.grids.get(f.grids.size() - 1);
+            o.ux = f.ux; o.uy = f.uy; o.kmPerPx = f.kmPerPx;
+            o.status = statusText(r);
+            o.detail = detailText(r);
+            o.ok = true;
+        } catch (Exception e) {
+            o.status = "אין חיבור לנתוני המכ\"ם";
+            o.detail = "אנסה שוב בבדיקה הבאה.";
+            Prefs.saveStatus(c, now, o.status, o.detail);
+            last = o;
+            return o;
+        }
+        Prefs.saveStatus(c, now, o.status, o.detail);
+        last = o;
+
+        if (o.result.rainExpected()) {
+            boolean freshEvent = now - Prefs.lastRainyAt(c) > QUIET_GAP_MS;
+            Prefs.setLastRainyAt(c, now);
+            if (freshEvent && !manual) Notifier.rainAlert(c, o.status, o.detail);
+        }
+        return o;
+    }
+
+    static String statusText(Nowcast.Result r) {
+        if (r.stale) return "נתוני המכ\"ם לא עדכניים כרגע";
+        String kind = Nowcast.intensityHe(r.peakDbz);
+        if (r.minutesUntilRain == 0) return "יורד " + (kind.isEmpty() ? "גשם" : kind) + " באזורך עכשיו";
+        if (r.minutesUntilRain > 0) {
+            return (kind.isEmpty() ? "גשם" : kind) + " צפוי בעוד כ-" + r.minutesUntilRain + " דקות";
+        }
+        return "אין גשם צפוי ב-15 הדקות הקרובות";
+    }
+
+    static String detailText(Nowcast.Result r) {
+        StringBuilder sb = new StringBuilder();
+        if (r.nearestRainKm >= 0) {
+            sb.append("הגשם הקרוב: ")
+              .append(r.nearestRainKm < 1 ? "מעליך" :
+                      String.format(Locale.US, "%.0f ק\"מ בכיוון %s", r.nearestRainKm,
+                              Nowcast.directionHe(r.nearestBearingDeg)));
+            if (r.motionKnown && r.speedKmh > 3) {
+                sb.append(String.format(Locale.US, ", נע לכיוון %s בכ-%.0f קמ\"ש",
+                        Nowcast.directionHe(r.headingDeg), r.speedKmh));
+                if (r.nearestRainKm >= 1) sb.append(r.approaching ? " ומתקרב" : " ולא מתקרב");
+            }
+            sb.append(".");
+        } else {
+            sb.append("אין גשם ברדיוס של כ-100 ק\"מ.");
+        }
+        sb.append(String.format(Locale.US, "\nתמונת מכ\"ם מלפני %.0f דקות.", r.dataAgeMin));
+        return sb.toString();
+    }
+
+    static boolean dry(Nowcast.Result r) {
+        return r == null || r.peakDbz == RadarColors.NONE;
+    }
+}

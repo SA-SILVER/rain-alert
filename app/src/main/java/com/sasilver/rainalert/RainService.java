@@ -1,0 +1,120 @@
+package com.sasilver.rainalert;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Foreground service that keeps the app allowed to read the location in the
+ * background. The actual checks are triggered every few minutes by an alarm.
+ */
+public class RainService extends Service {
+    static final long INTERVAL_MS = 5 * 60_000L;
+    static volatile RainService instance;
+    private ExecutorService worker;
+
+    static void start(Context c) {
+        c.startForegroundService(new Intent(c, RainService.class));
+    }
+
+    static void stop(Context c) {
+        cancelAlarm(c);
+        c.stopService(new Intent(c, RainService.class));
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        Notifier.channels(this);
+        worker = Executors.newSingleThreadExecutor();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this, "מתחיל בדיקה..."),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this, "מתחיל בדיקה..."));
+            }
+        } catch (Exception e) {
+            // e.g. after a reboot Android may not allow background location until the app is opened
+            Notifier.needsRestart(this);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (!Prefs.enabled(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        instance = this;
+        Notifier.clearRestart(this);
+        LocationHelper.startUpdates(this);
+        runCheck();
+        return START_STICKY;
+    }
+
+    void runCheck() {
+        PowerManager pm = getSystemService(PowerManager.class);
+        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rainalert:check");
+        wl.acquire(90_000L);
+        worker.execute(() -> {
+            try {
+                RainChecker.Outcome o = RainChecker.check(this, false);
+                String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+                Notifier.updateOngoing(this, o.status + " · נבדק ב-" + time);
+            } catch (Throwable t) {
+                Notifier.updateOngoing(this, "הבדיקה נכשלה, אנסה שוב בעוד כמה דקות");
+            } finally {
+                if (Prefs.enabled(this)) scheduleAlarm(this, INTERVAL_MS);
+                if (wl.isHeld()) wl.release();
+            }
+        });
+    }
+
+    @Override public void onDestroy() {
+        instance = null;
+        LocationHelper.stopUpdates(this);
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    // ---- alarm -------------------------------------------------------------
+
+    private static PendingIntent alarmIntent(Context c) {
+        return PendingIntent.getBroadcast(c, 1, new Intent(c, AlarmReceiver.class),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static void scheduleAlarm(Context c, long delayMs) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        long at = System.currentTimeMillis() + delayMs;
+        PendingIntent pi = alarmIntent(c);
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            }
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        }
+    }
+
+    static void cancelAlarm(Context c) {
+        c.getSystemService(AlarmManager.class).cancel(alarmIntent(c));
+    }
+}

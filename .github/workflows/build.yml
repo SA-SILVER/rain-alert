@@ -1,0 +1,65 @@
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Nowcast core tests
+        run: |
+          mkdir -p /tmp/ct
+          javac -encoding UTF-8 -d /tmp/ct app/src/main/java/com/sasilver/rainalert/core/*.java coretest/NowcastTest.java
+          java -Dfile.encoding=UTF-8 -cp /tmp/ct NowcastTest
+
+      - name: Check signing secret
+        id: sig
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::KEYSTORE_PASSWORD secret is not set yet - skipping the APK build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.sig.outputs.ready == 'true'
+        with:
+          gradle-version: '8.9'
+
+      - name: Build signed APK
+        if: steps.sig.outputs.ready == 'true'
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ github.workspace }}/signing/release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: rainalert
+        run: |
+          gradle --no-daemon --stacktrace assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk rain-alert.apk
+          ls -la rain-alert.apk
+
+      - name: Publish release
+        if: steps.sig.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: התראת גשם 1.0.${{ github.run_number }}
+          body: "להתקנה בטלפון: להוריד את rain-alert.apk ולפתוח אותו."
+          files: rain-alert.apk
+          make_latest: true

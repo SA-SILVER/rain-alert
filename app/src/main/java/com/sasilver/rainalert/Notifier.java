@@ -1,0 +1,84 @@
+package com.sasilver.rainalert;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+
+final class Notifier {
+    private Notifier() {}
+
+    static final String CH_ALERT = "rain_alerts";
+    static final String CH_SERVICE = "rain_service";
+    static final int ID_SERVICE = 1;
+    static final int ID_ALERT = 2;
+    static final int ID_RESTART = 3;
+
+    static void channels(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel a = new NotificationChannel(CH_ALERT, "התראות גשם", NotificationManager.IMPORTANCE_HIGH);
+        a.setDescription("התראה כשגשם עומד להתחיל במקום שבו אתה נמצא");
+        a.enableVibration(true);
+        nm.createNotificationChannel(a);
+        NotificationChannel s = new NotificationChannel(CH_SERVICE, "בדיקה ברקע", NotificationManager.IMPORTANCE_LOW);
+        s.setDescription("הודעה קבועה שמראה שהבדיקה ברקע פועלת");
+        s.setShowBadge(false);
+        nm.createNotificationChannel(s);
+    }
+
+    private static PendingIntent openApp(Context c) {
+        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static Notification ongoing(Context c, String text) {
+        return new Notification.Builder(c, CH_SERVICE)
+                .setSmallIcon(R.drawable.ic_stat_rain)
+                .setContentTitle("שומר עליך מהגשם")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(openApp(c))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .build();
+    }
+
+    static void updateOngoing(Context c, String text) {
+        try { c.getSystemService(NotificationManager.class).notify(ID_SERVICE, ongoing(c, text)); }
+        catch (Exception ignored) {}
+    }
+
+    static void rainAlert(Context c, String title, String detail) {
+        Notification n = new Notification.Builder(c, CH_ALERT)
+                .setSmallIcon(R.drawable.ic_stat_rain)
+                .setContentTitle("☔ " + title)
+                .setContentText(detail)
+                .setStyle(new Notification.BigTextStyle().bigText(detail))
+                .setContentIntent(openApp(c))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .build();
+        try { c.getSystemService(NotificationManager.class).notify(ID_ALERT, n); }
+        catch (Exception ignored) {}
+    }
+
+    static void needsRestart(Context c) {
+        channels(c);
+        Notification n = new Notification.Builder(c, CH_ALERT)
+                .setSmallIcon(R.drawable.ic_stat_rain)
+                .setContentTitle("התראות הגשם הופסקו")
+                .setContentText("הקש כדי להפעיל אותן מחדש")
+                .setContentIntent(openApp(c))
+                .setAutoCancel(true)
+                .build();
+        try { c.getSystemService(NotificationManager.class).notify(ID_RESTART, n); }
+        catch (Exception ignored) {}
+    }
+
+    static void clearRestart(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(ID_RESTART);
+    }
+}
