@@ -2,20 +2,31 @@ package com.sasilver.rainalert;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
 
 import com.sasilver.rainalert.core.Nowcast;
 import com.sasilver.rainalert.core.RadarColors;
 
-/** Bars for the next 15 minutes, right-to-left (now on the right), like an hourly strip. */
+/**
+ * Rain over the next 15 minutes as a simple area chart (now on the right, +15 on the left),
+ * with labelled intensity lines and a marker where the rain starts.
+ */
 final class MinuteBarsView extends View {
     private int[] dbz;
     private int threshold = 20;
+    private int startMin = -1;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
+
+    // intensity guide lines (dBZ) and their names
+    private static final int[] LEVELS = {20, 30, 40};
+    private static final String[] NAMES = {"קל", "בינוני", "חזק"};
 
     MinuteBarsView(Context c) {
         super(c);
@@ -25,62 +36,141 @@ final class MinuteBarsView extends View {
     void setData(Nowcast.Result r) {
         dbz = r == null || r.stale ? null : r.minuteDbz;
         if (r != null) threshold = r.threshold;
+        startMin = r == null ? -1 : r.minutesUntilRain;
+        setContentDescription(r == null ? "הנתונים יופיעו אחרי הבדיקה" : RainChecker.statusText(r));
         invalidate();
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(128 * dp));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(150 * dp));
+    }
+
+    /** 0..1 height for a dBZ value. */
+    private static float level(int v) {
+        if (v == RadarColors.NONE || v < 10) return 0f;
+        return Math.min(1f, (v - 10) / 38f);
     }
 
     @Override protected void onDraw(Canvas c) {
-        float w = getWidth(), top = 18 * dp, base = 92 * dp, maxH = base - top;
+        float w = getWidth();
+        float labelW = 46 * dp;                 // intensity names on the left
+        float left = labelW, right = w - 2 * dp;
+        float top = 30 * dp, base = 112 * dp, hgt = base - top;
         int n = Nowcast.LOOKAHEAD_MIN + 1;
-        float slot = w / n, bw = slot * 0.55f;
-        boolean any = false;
+        float step = (right - left) / (n - 1);
 
-        p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Ui.regular);
-        p.setTextSize(12.5f * dp);
-        for (int m = 0; m < n; m++) {
-            float cx = w - slot * (m + 0.5f);              // now on the right
-            int v = dbz == null ? RadarColors.NONE : dbz[m];
-            boolean wet = v != RadarColors.NONE && v >= 10;
-            float frac = wet ? Math.min(1f, Math.max(0.12f, (v - 8) / 47f)) : 0f;
-            // track
-            p.setColor(0x1FFFFFFF);
-            c.drawRoundRect(new RectF(cx - bw / 2, top, cx + bw / 2, base), bw / 2, bw / 2, p);
-            if (wet) {
-                any |= v >= threshold;
-                int col = v >= 15 ? RadarColors.argbForDbz(v) | 0xFF000000 : 0xCCFFFFFF;
-                p.setColor(col);
-                c.drawRoundRect(new RectF(cx - bw / 2, base - maxH * frac, cx + bw / 2, base), bw / 2, bw / 2, p);
-            }
-            if (m % 5 == 0) {
-                p.setColor(0xE6FFFFFF);
-                String label = m == 0 ? "עכשיו" : "+" + m;
-                c.drawText(label, cx, base + 20 * dp, p);
-                drop(c, cx, base + 34 * dp, wet && v >= threshold);
-            }
-        }
-        if (!any) {
-            p.setColor(0xCCFFFFFF);
-            p.setTextSize(13 * dp);
-            c.drawText(dbz == null ? "הנתונים יופיעו אחרי הבדיקה" : "יבש ברבע השעה הקרובה", w / 2, top + maxH / 2, p);
-        }
-    }
 
-    private void drop(Canvas c, float x, float y, boolean full) {
-        float r = 4.2f * dp;
-        Path d = new Path();
-        d.moveTo(x, y - r * 2.1f);
-        d.cubicTo(x + r * 0.4f, y - r * 1.2f, x + r, y - r * 0.6f, x + r, y);
-        d.arcTo(new RectF(x - r, y - r, x + r, y + r), 0, 180);
-        d.cubicTo(x - r, y - r * 0.6f, x - r * 0.4f, y - r * 1.2f, x, y - r * 2.1f);
-        d.close();
-        p.setStyle(full ? Paint.Style.FILL : Paint.Style.STROKE);
-        p.setStrokeWidth(1.3f * dp);
-        p.setColor(full ? 0xFFBFE3FF : 0x99FFFFFF);
-        c.drawPath(d, p);
+        // guide lines + names
+        p.setStrokeWidth(1 * dp);
+        for (int i = 0; i < LEVELS.length; i++) {
+            float y = base - hgt * level(LEVELS[i]);
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(0x26FFFFFF);
+            p.setPathEffect(new DashPathEffect(new float[]{3 * dp, 4 * dp}, 0));
+            c.drawLine(left, y, right, y, p);
+            p.setPathEffect(null);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.FAINT);
+            p.setTextSize(11.5f * dp);
+            p.setTextAlign(Paint.Align.LEFT);
+            c.drawText(NAMES[i], 0, y + 4 * dp, p);
+        }
+        // baseline
+        p.setColor(0x59FFFFFF);
+        c.drawRect(left, base, right, base + 1.2f * dp, p);
+
+        // x labels: kept inside the view (now = right edge, +15 = left edge)
+        p.setTextSize(12.5f * dp);
+        p.setColor(Ui.SOFT);
+        float ly = base + 22 * dp;
+        p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("עכשיו", right, ly, p);
+        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("5 דק׳", right - 5 * step, ly, p);
+        c.drawText("10 דק׳", right - 10 * step, ly, p);
+        p.setTextAlign(Paint.Align.LEFT);
+        c.drawText("15 דק׳", left, ly, p);
+
+        if (dbz == null) {
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Ui.SOFT);
+            p.setTextSize(14 * dp);
+            c.drawText("הנתונים יופיעו אחרי הבדיקה", (left + right) / 2, top + hgt / 2, p);
+            return;
+        }
+
+        boolean any = false;
+        float[] ys = new float[n];
+        for (int m = 0; m < n; m++) {
+            ys[m] = base - hgt * level(dbz[m]);
+            if (dbz[m] != RadarColors.NONE && dbz[m] >= threshold) any = true;
+        }
+
+        if (!any) {
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(Ui.WHITE);
+            p.setTextSize(15 * dp);
+            c.drawText("לא צפוי גשם ברבע השעה הקרובה", (left + right) / 2, top + hgt / 2, p);
+            return;
+        }
+
+        // smooth area
+        Path line = new Path();
+        for (int m = 0; m < n; m++) {
+            float x = right - m * step;
+            if (m == 0) line.moveTo(x, ys[0]);
+            else {
+                float px = right - (m - 1) * step;
+                float mx = (px + x) / 2;
+                line.cubicTo(mx, ys[m - 1], mx, ys[m], x, ys[m]);
+            }
+        }
+        Path area = new Path(line);
+        area.lineTo(left, base);
+        area.lineTo(right, base);
+        area.close();
         p.setStyle(Paint.Style.FILL);
+        p.setShader(new LinearGradient(0, top, 0, base, 0xB35FB8EC, 0x1A2F86C8, Shader.TileMode.CLAMP));
+        c.drawPath(area, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.4f * dp);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(0xFFDDF2FC);
+        c.drawPath(line, p);
+        p.setStyle(Paint.Style.FILL);
+
+        // where the rain starts
+        if (startMin > 0) {
+            float x = right - startMin * step;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.5f * dp);
+            p.setColor(Ui.YELLOW);
+            p.setPathEffect(new DashPathEffect(new float[]{3 * dp, 3 * dp}, 0));
+            c.drawLine(x, top - 4 * dp, x, base, p);
+            p.setPathEffect(null);
+            p.setStyle(Paint.Style.FILL);
+            String t = "מתחיל בעוד " + startMin + " דק׳";
+            p.setTypeface(Ui.medium);
+            p.setTextSize(12.5f * dp);
+            float tw = p.measureText(t) + 20 * dp;
+            float bx = Math.max(left, Math.min(x - tw / 2, right - tw));
+            p.setColor(Ui.YELLOW);
+            c.drawRoundRect(new RectF(bx, 0, bx + tw, 24 * dp), 12 * dp, 12 * dp, p);
+            p.setColor(Ui.INK);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(t, bx + tw / 2, 16.5f * dp, p);
+        } else if (startMin == 0) {
+            p.setTypeface(Ui.medium);
+            p.setTextSize(12.5f * dp);
+            String t = "יורד עכשיו";
+            float tw = p.measureText(t) + 20 * dp;
+            p.setColor(Ui.YELLOW);
+            c.drawRoundRect(new RectF(right - tw, 0, right, 24 * dp), 12 * dp, 12 * dp, p);
+            p.setColor(Ui.INK);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(t, right - tw / 2, 16.5f * dp, p);
+        }
     }
 }
