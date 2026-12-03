@@ -17,7 +17,7 @@ final class RainChecker {
     static final class Outcome {
         Nowcast.Result result;
         RadarGrid latest;
-        double ux, uy, kmPerPx;
+        double ux, uy, kmPerPx, lat, lon;
         String status, detail, roof;
         boolean ok;
     }
@@ -43,6 +43,7 @@ final class RainChecker {
             o.result = r;
             o.latest = f.grids.get(f.grids.size() - 1);
             o.ux = f.ux; o.uy = f.uy; o.kmPerPx = f.kmPerPx;
+            o.lat = loc.getLatitude(); o.lon = loc.getLongitude();
             o.status = statusText(r);
             o.detail = detailText(r);
             o.ok = true;
@@ -56,6 +57,16 @@ final class RainChecker {
         }
         Prefs.saveStatus(c, now, o.status, o.detail);
         Prefs.setLastForecast(c, o.result.stale ? -2 : o.result.minutesUntilRain, o.result.peakDbz);
+        try {
+            org.json.JSONObject info = new org.json.JSONObject();
+            info.put("near", o.result.nearestRainKm);
+            info.put("bear", o.result.nearestBearingDeg);
+            info.put("speed", o.result.motionKnown ? o.result.speedKmh : -1);
+            info.put("head", o.result.headingDeg);
+            info.put("appr", o.result.approaching);
+            info.put("radarAt", now - (long) (o.result.dataAgeMin * 60_000));
+            Prefs.setInfo(c, info.toString());
+        } catch (Exception ignored) {}
         String roof = Roof.reason(c, loc, now);
         o.roof = roof;
         Prefs.setLastRoof(c, roof == null ? "" : roof);

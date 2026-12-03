@@ -53,6 +53,9 @@ final class Prefs {
         sp(c).edit().putInt("lastMinutes", minutes).putInt("lastPeak", peak).apply();
     }
 
+    static String info(Context c) { return sp(c).getString("info", "{}"); }
+    static void setInfo(Context c, String v) { sp(c).edit().putString("info", v).apply(); }
+
     static long lastCheckAt(Context c) { return sp(c).getLong("lastCheckAt", 0); }
     static String lastStatus(Context c) { return sp(c).getString("lastStatus", ""); }
     static String lastDetail(Context c) { return sp(c).getString("lastDetail", ""); }

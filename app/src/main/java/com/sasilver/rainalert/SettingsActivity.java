@@ -1,0 +1,393 @@
+package com.sasilver.rainalert;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.TimePickerDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.location.Location;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class SettingsActivity extends Activity {
+    static final String EXTRA_ENABLE = "enable";
+    private static final int REQ_PERMS = 10, REQ_BG = 11;
+    private static final int BG = 0xFF12232B;
+
+    private LinearLayout col, placesList;
+    private Switch alertsSwitch, sleepSwitch;
+    private TextView[] sens = new TextView[3], modes = new TextView[2];
+    private TextView sleepTimes, batteryState, bgState, verT;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean binding;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.init(this);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(BG);
+        sv.setFillViewport(true);
+        col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        col.setPadding(px(20), px(12), px(20), px(32));
+        sv.addView(col);
+        setContentView(sv);
+
+        // header
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView back = Ui.iconButton(this, R.drawable.ic_back, "חזרה");
+        back.setOnClickListener(v -> finish());
+        head.addView(back, new LinearLayout.LayoutParams(px(44), px(44)));
+        TextView title = Ui.text(this, "הגדרות", 30, Ui.light, Ui.WHITE);
+        title.setPadding(px(8), 0, 0, 0);
+        head.addView(title);
+        col.addView(head);
+
+        // alerts
+        section("התראות");
+        alertsSwitch = sw();
+        col.addView(row("התראות גשם", "בדיקה כל 5 דקות, גם כשהמסך כבוי", alertsSwitch));
+        alertsSwitch.setOnCheckedChangeListener((v, on) -> { if (!binding) { if (on) enable(); else disable(); } });
+        col.addView(label("מתי להתריע"));
+        String[] sl = {"כל טפטוף", "גשם קל", "גשם ממשי"};
+        int[] sv2 = {10, 20, 30};
+        col.addView(segmented(sl, sens, i -> { Prefs.setThreshold(this, sv2[i]); render(); }));
+
+        // roof
+        section("קורת גג");
+        col.addView(note("בבית, בעבודה או בשעות השינה ההתראה שקטה. אם תצא והגשם עדיין בדרך, תקבל התראה רגילה."));
+        col.addView(label("כשאני בפנים"));
+        col.addView(segmented(new String[]{"התראה שקטה", "בלי התראות"}, modes,
+                i -> { Prefs.setRoofMode(this, i == 0 ? 1 : 0); render(); }));
+        col.addView(label("מקומות קבועים"));
+        placesList = new LinearLayout(this);
+        placesList.setOrientation(LinearLayout.VERTICAL);
+        col.addView(placesList);
+        TextView add = Ui.chip(this, "＋ שמירת המיקום הנוכחי");
+        add.setOnClickListener(v -> addPlace());
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = px(6);
+        col.addView(add, alp);
+        sleepSwitch = sw();
+        sleepSwitch.setOnCheckedChangeListener((v, on) -> { if (!binding) { Prefs.setSleepOn(this, on); render(); } });
+        sleepTimes = Ui.chip(this, "");
+        sleepTimes.setOnClickListener(v -> pickSleep());
+        col.addView(row("שעות שינה", null, sleepSwitch));
+        col.addView(sleepTimes, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // background
+        section("פעולה ברקע");
+        batteryState = Ui.chip(this, "");
+        batteryState.setOnClickListener(v -> askBattery());
+        col.addView(row("בלי הגבלת סוללה", "כדי שההתראה תגיע גם כשהטלפון במנוחה", batteryState));
+        bgState = Ui.chip(this, "");
+        bgState.setOnClickListener(v -> askBackgroundLocation());
+        col.addView(row("מיקום \"כל הזמן\"", "חוזר לפעול לבד אחרי הפעלה מחדש ואחרי עדכון", bgState));
+
+        // privacy
+        section("פרטיות");
+        col.addView(note("המיקום שלך לא יוצא מהטלפון. האפליקציה מורידה תמונות מכ״ם של אזור רחב ומחשבת הכול בטלפון. "
+                + "מקומות קבועים ושעות שינה נשמרים רק בטלפון. אין חשבון, פרסומות או איסוף נתונים. "
+                + "החיבורים לאינטרנט: שירות המכ״ם RainViewer ובדיקת עדכונים בגיטהאב."));
+        TextView credit = Ui.text(this, "נתוני מכ״ם: RainViewer", 14, Ui.medium, Ui.YELLOW);
+        credit.setPadding(0, px(6), 0, px(6));
+        credit.setOnClickListener(v -> open("https://www.rainviewer.com/"));
+        col.addView(credit);
+
+        String verName = "?";
+        try { verName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        verT = Ui.text(this, "גרסה " + verName + " · מתעדכנת לבד", 13, Ui.regular, Ui.FAINT);
+        verT.setGravity(Gravity.CENTER);
+        verT.setPadding(0, px(24), 0, 0);
+        col.addView(verT);
+
+        if (getIntent().getBooleanExtra(EXTRA_ENABLE, false) && !Prefs.enabled(this)) ui.post(this::enable);
+    }
+
+    @Override protected void onStart() { super.onStart(); MainActivity.appStart(); }
+    @Override protected void onStop() { super.onStop(); MainActivity.appStop(this); }
+
+    @Override protected void onResume() {
+        super.onResume();
+        render();
+    }
+
+    // ---- rendering -------------------------------------------------------------------
+
+    private void render() {
+        binding = true;
+        alertsSwitch.setChecked(Prefs.enabled(this));
+        sleepSwitch.setChecked(Prefs.sleepOn(this));
+        binding = false;
+        int th = Prefs.threshold(this);
+        selectSeg(sens, th == 10 ? 0 : th == 30 ? 2 : 1);
+        selectSeg(modes, Prefs.roofMode(this) == 1 ? 0 : 1);
+        sleepTimes.setText("🌙  " + Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
+        sleepTimes.setVisibility(Prefs.sleepOn(this) ? View.VISIBLE : View.GONE);
+
+        boolean ignoring = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        batteryState.setText(ignoring ? "פעיל ✓" : "אישור");
+        batteryState.setEnabled(!ignoring);
+        boolean bg = Build.VERSION.SDK_INT < 29
+                || checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        bgState.setText(bg ? "פעיל ✓" : "אישור");
+        bgState.setEnabled(!bg);
+
+        placesList.removeAllViews();
+        try {
+            JSONArray a = new JSONArray(Prefs.places(this));
+            if (a.length() == 0) placesList.addView(note("עוד לא נשמרו מקומות. כשאתה בבית, לחץ על \"שמירת המיקום הנוכחי\"."));
+            for (int i = 0; i < a.length(); i++) {
+                final int idx = i;
+                TextView del = Ui.text(this, "הסרה", 14, Ui.medium, 0xFFFFC9C2);
+                del.setPadding(px(12), px(10), px(12), px(10));
+                del.setOnClickListener(v -> deletePlace(idx));
+                placesList.addView(row("📍 " + a.getJSONObject(i).getString("n"), null, del));
+            }
+        } catch (Exception ignored) {}
+        verT.setText(verT.getText().toString().split(" · ")[0] + (Updater.state.isEmpty() ? " · מתעדכנת לבד" : " · " + Updater.state));
+    }
+
+    // ---- building blocks ---------------------------------------------------------------
+
+    private int px(float dp) { return Ui.px(this, dp); }
+
+    private void section(String s) {
+        TextView t = Ui.text(this, s, 15, Ui.medium, Ui.YELLOW);
+        t.setPadding(0, px(26), 0, px(4));
+        col.addView(t);
+    }
+
+    private TextView label(String s) {
+        TextView t = Ui.text(this, s, 16, Ui.regular, Ui.WHITE);
+        t.setPadding(0, px(12), 0, px(2));
+        return t;
+    }
+
+    private TextView note(String s) {
+        TextView t = Ui.text(this, s, 14, Ui.regular, Ui.FAINT);
+        t.setPadding(0, px(4), 0, px(4));
+        return t;
+    }
+
+    private LinearLayout row(String title, String sub, View right) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, px(10), 0, px(10));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.text(this, title, 16.5f, Ui.regular, Ui.WHITE));
+        if (sub != null) texts.addView(Ui.text(this, sub, 13.5f, Ui.regular, Ui.FAINT));
+        r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (right != null) r.addView(right);
+        return r;
+    }
+
+    private Switch sw() {
+        Switch s = new Switch(this);
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(st, new int[]{Ui.YELLOW, 0xFFE0E6E8}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{0x99F4C542, 0x55FFFFFF}));
+        return s;
+    }
+
+    interface Pick { void on(int i); }
+
+    private LinearLayout segmented(String[] labels, TextView[] out, Pick pick) {
+        LinearLayout l = new LinearLayout(this);
+        l.setPadding(px(4), px(4), px(4), px(4));
+        l.setBackground(Ui.round(0x1AFFFFFF, px(24)));
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView t = Ui.text(this, labels[i], 14.5f, Ui.regular, Ui.WHITE);
+            t.setGravity(Gravity.CENTER);
+            t.setClickable(true);
+            t.setFocusable(true);
+            t.setOnClickListener(v -> pick.on(idx));
+            out[i] = t;
+            l.addView(t, new LinearLayout.LayoutParams(0, px(42), 1));
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(6);
+        l.setLayoutParams(lp);
+        return l;
+    }
+
+    private void selectSeg(TextView[] ts, int sel) {
+        for (int i = 0; i < ts.length; i++) {
+            boolean on = i == sel;
+            ts[i].setBackground(on ? Ui.round(Ui.YELLOW, px(21)) : null);
+            ts[i].setTextColor(on ? Ui.INK : Ui.WHITE);
+            ts[i].setTypeface(on ? Ui.medium : Ui.regular);
+            ts[i].setSelected(on);
+        }
+    }
+
+    // ---- alerts on / off ------------------------------------------------------------------
+
+    private void disable() {
+        Prefs.setEnabled(this, false);
+        RainService.stop(this);
+        render();
+    }
+
+    private void enable() {
+        List<String> need = new ArrayList<>();
+        if (!LocationHelper.hasPermission(this)) {
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (need.isEmpty()) enableNow();
+        else requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_BG) { render(); return; }
+        if (req != REQ_PERMS) return;
+        if (!LocationHelper.hasPermission(this)) {
+            render();
+            new AlertDialog.Builder(this)
+                    .setTitle("צריך גישה למיקום")
+                    .setMessage("בלי המיקום אי אפשר לדעת אם גשם מתקרב אליך. המיקום נשאר בטלפון.\n\nאפשר לאשר בהגדרות: הרשאות ← מיקום.")
+                    .setPositiveButton("להגדרות", (d, w) -> open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                    .setNegativeButton("סגירה", null)
+                    .show();
+            return;
+        }
+        enableNow();
+    }
+
+    private void enableNow() {
+        Prefs.setEnabled(this, true);
+        Prefs.setLastRainyAt(this, 0);
+        Prefs.setEventLevel(this, 0);
+        try {
+            RainService.start(this);
+        } catch (Exception e) {
+            Prefs.setEnabled(this, false);
+            Toast.makeText(this, "לא הצלחתי להפעיל את הבדיקה ברקע", Toast.LENGTH_LONG).show();
+        }
+        render();
+        if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) askBattery();
+    }
+
+    private void askBattery() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) {}
+        }
+    }
+
+    private void askBackgroundLocation() {
+        if (Build.VERSION.SDK_INT < 29) return;
+        if (!LocationHelper.hasPermission(this)) { enable(); return; }
+        new AlertDialog.Builder(this)
+                .setTitle("מיקום \"כל הזמן\"")
+                .setMessage("במסך הבא בחר \"אפשר כל הזמן\".\n\nכך הבדיקה חוזרת לבד אחרי הפעלה מחדש של הטלפון ואחרי עדכון. המיקום עדיין לא יוצא מהטלפון.")
+                .setPositiveButton("המשך", (d, w) -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQ_BG))
+                .setNegativeButton("לא עכשיו", null)
+                .show();
+    }
+
+    // ---- places and sleep --------------------------------------------------------------------
+
+    private void addPlace() {
+        if (!LocationHelper.hasPermission(this)) { enable(); return; }
+        String[] names = {"בית", "עבודה", "הורים", "מקום אחר"};
+        new AlertDialog.Builder(this)
+                .setTitle("איך לקרוא למקום הזה?")
+                .setItems(names, (d, which) -> {
+                    String n = names[which];
+                    Toast.makeText(this, "מאתר את המיקום...", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        Location l = LocationHelper.get(getApplicationContext(), 15000);
+                        ui.post(() -> {
+                            if (l == null) {
+                                Toast.makeText(this, "לא הצלחתי לאתר מיקום. ודא שהמיקום פועל ונסה שוב.", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            try {
+                                JSONArray a = new JSONArray(Prefs.places(this));
+                                JSONObject p = new JSONObject();
+                                p.put("n", n);
+                                p.put("lat", Math.round(l.getLatitude() * 1e5) / 1e5);
+                                p.put("lon", Math.round(l.getLongitude() * 1e5) / 1e5);
+                                a.put(p);
+                                Prefs.setPlaces(this, a.toString());
+                                Toast.makeText(this, "נשמר: " + n, Toast.LENGTH_SHORT).show();
+                            } catch (Exception ignored) {}
+                            render();
+                        });
+                    }).start();
+                })
+                .setNegativeButton("ביטול", null)
+                .show();
+    }
+
+    private void deletePlace(int idx) {
+        try {
+            JSONArray a = new JSONArray(Prefs.places(this));
+            JSONArray b = new JSONArray();
+            for (int i = 0; i < a.length(); i++) if (i != idx) b.put(a.get(i));
+            Prefs.setPlaces(this, b.toString());
+        } catch (Exception ignored) {}
+        render();
+    }
+
+    private void pickSleep() {
+        int f = Prefs.sleepFrom(this), t = Prefs.sleepTo(this);
+        TimePickerDialog from = new TimePickerDialog(this, (v1, h1, m1) -> {
+            TimePickerDialog to = new TimePickerDialog(this, (v2, h2, m2) -> {
+                Prefs.setSleep(this, h1 * 60 + m1, h2 * 60 + m2);
+                render();
+            }, t / 60, t % 60, true);
+            to.setTitle("קם בשעה");
+            to.show();
+        }, f / 60, f % 60, true);
+        from.setTitle("הולך לישון בשעה");
+        from.show();
+    }
+
+    private void open(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+    }
+
+    private void open(String data, String action) {
+        try { startActivity(new Intent(action, Uri.parse(data))); } catch (Exception ignored) {}
+    }
+}

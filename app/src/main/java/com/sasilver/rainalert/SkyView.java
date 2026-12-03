@@ -48,11 +48,11 @@ final class SkyView extends View {
     /** Top / middle / bottom colours for each mood. */
     static int[] colors(Mood m) {
         switch (m) {
-            case RAIN_NOW:  return new int[]{0xFF22343F, 0xFF34505C, 0xFF3F6B6C};
-            case RAIN_SOON: return new int[]{0xFF2E4256, 0xFF46647A, 0xFF5D8689};
-            case DRY_DAY:   return new int[]{0xFF2F74D0, 0xFF4F97E3, 0xFF8EC9F2};
-            case DRY_NIGHT: return new int[]{0xFF0C1631, 0xFF1A2D57, 0xFF33507F};
-            default:        return new int[]{0xFF44536B, 0xFF62728C, 0xFF8494AD};
+            case RAIN_NOW:  return new int[]{0xFF0F1F27, 0xFF1D3940, 0xFF2F5B58};
+            case RAIN_SOON: return new int[]{0xFF14262F, 0xFF24434B, 0xFF3B6F6E};
+            case DRY_DAY:   return new int[]{0xFF164F93, 0xFF2C74BE, 0xFF5DA1D8};
+            case DRY_NIGHT: return new int[]{0xFF0E1830, 0xFF1B2D52, 0xFF2C4A72};
+            default:        return new int[]{0xFF1E3340, 0xFF2D4B57, 0xFF3F6669};
         }
     }
 
@@ -104,7 +104,7 @@ final class SkyView extends View {
         }
 
         // soft clouds
-        int cloudAlpha = mood == Mood.RAIN_NOW ? 0x40 : mood == Mood.RAIN_SOON ? 0x33 : mood == Mood.DRY_DAY ? 0x26 : 0x18;
+        int cloudAlpha = mood == Mood.RAIN_NOW ? 0x40 : mood == Mood.RAIN_SOON ? 0x33 : mood == Mood.DRY_DAY ? 0x10 : 0x12;
         int cloudRgb = (mood == Mood.RAIN_NOW || mood == Mood.RAIN_SOON) ? 0x9AB0BC : 0xFFFFFF;
         float[][] blobs = {{0.15f, 0.06f, 0.45f}, {0.55f, 0.02f, 0.5f}, {0.9f, 0.09f, 0.42f}, {0.35f, 0.16f, 0.38f}, {0.75f, 0.2f, 0.33f}};
         for (float[] b : blobs) {

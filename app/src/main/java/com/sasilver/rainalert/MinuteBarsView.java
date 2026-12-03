@@ -39,6 +39,7 @@ final class MinuteBarsView extends View {
         boolean any = false;
 
         p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(Ui.regular);
         p.setTextSize(12.5f * dp);
         for (int m = 0; m < n; m++) {
             float cx = w - slot * (m + 0.5f);              // now on the right
@@ -46,7 +47,7 @@ final class MinuteBarsView extends View {
             boolean wet = v != RadarColors.NONE && v >= 10;
             float frac = wet ? Math.min(1f, Math.max(0.12f, (v - 8) / 47f)) : 0f;
             // track
-            p.setColor(0x26FFFFFF);
+            p.setColor(0x1FFFFFFF);
             c.drawRoundRect(new RectF(cx - bw / 2, top, cx + bw / 2, base), bw / 2, bw / 2, p);
             if (wet) {
                 any |= v >= threshold;
@@ -64,7 +65,7 @@ final class MinuteBarsView extends View {
         if (!any) {
             p.setColor(0xCCFFFFFF);
             p.setTextSize(13 * dp);
-            c.drawText(dbz == null ? "אין עדיין נתונים" : "יבש ברבע השעה הקרובה", w / 2, top - 4 * dp, p);
+            c.drawText(dbz == null ? "הנתונים יופיעו אחרי הבדיקה" : "יבש ברבע השעה הקרובה", w / 2, top + maxH / 2, p);
         }
     }
 
