@@ -11,7 +11,7 @@ final class Notifier {
     private Notifier() {}
 
     static final String CH_ALERT = "rain_alerts";
-    static final String CH_SERVICE = "rain_service";
+    static final String CH_SERVICE = "rain_service_min";
     static final String CH_QUIET = "rain_alerts_quiet";
     static final int ID_SERVICE = 1;
     static final int ID_ALERT = 2;
@@ -26,8 +26,9 @@ final class Notifier {
         NotificationChannel q = new NotificationChannel(CH_QUIET, "התראות גשם שקטות (קורת גג)", NotificationManager.IMPORTANCE_LOW);
         q.setDescription("התראה בלי צליל ורטט כשאתה בבית, ישן או תחת קורת גג");
         nm.createNotificationChannel(q);
-        NotificationChannel s = new NotificationChannel(CH_SERVICE, "בדיקה ברקע", NotificationManager.IMPORTANCE_LOW);
-        s.setDescription("הודעה קבועה שמראה שהבדיקה ברקע פועלת");
+        try { nm.deleteNotificationChannel("rain_service"); } catch (Exception ignored) {} // old, louder channel
+        NotificationChannel s = new NotificationChannel(CH_SERVICE, "בדיקה ברקע", NotificationManager.IMPORTANCE_MIN);
+        s.setDescription("אנדרואיד דורש הודעה כדי שהבדיקה תפעל ברקע. אפשר לכבות את הקטגוריה הזו, והבדיקה תמשיך.");
         s.setShowBadge(false);
         nm.createNotificationChannel(s);
     }
@@ -37,22 +38,18 @@ final class Notifier {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    static Notification ongoing(Context c, String text) {
+    /** The quiet notification Android requires for background work. It never shows rain status. */
+    static Notification ongoing(Context c) {
         return new Notification.Builder(c, CH_SERVICE)
                 .setSmallIcon(R.drawable.ic_stat_rain)
-                .setContentTitle("שומר עליך מהגשם")
-                .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentTitle("התראת גשם פועלת ברקע")
+                .setContentText("תקבל התראה רק כשגשם מתקרב")
                 .setContentIntent(openApp(c))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_SECRET)
                 .build();
-    }
-
-    static void updateOngoing(Context c, String text) {
-        try { c.getSystemService(NotificationManager.class).notify(ID_SERVICE, ongoing(c, text)); }
-        catch (Exception ignored) {}
     }
 
     static void rainAlert(Context c, String title, String detail, boolean quiet) {

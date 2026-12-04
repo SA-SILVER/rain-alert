@@ -111,6 +111,17 @@ public class SettingsActivity extends Activity {
         bgState = Ui.chip(this, "");
         bgState.setOnClickListener(v -> askBackgroundLocation());
         col.addView(row("מיקום \"כל הזמן\"", "חוזר לפעול לבד אחרי הפעלה מחדש ואחרי עדכון", bgState));
+        TextView hide = Ui.chip(this, "הסתרה");
+        hide.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_SERVICE));
+            } catch (Exception e) {
+                open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            }
+        });
+        col.addView(row("הודעת רקע", "אנדרואיד מציג הודעה שקטה כל עוד הבדיקה פועלת. אפשר לכבות אותה, וההתראות על גשם ימשיכו להגיע.", hide));
 
         // privacy
         section("פרטיות");

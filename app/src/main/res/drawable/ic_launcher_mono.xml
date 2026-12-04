@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud with rain; the yellow streak is the app's accent. Safe zone: 66dp circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateY="-3">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M34,52a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41,45a15,15 0,1 0,30 0a15,15 0,1 0,-30 0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M57,52a11,11 0,1 0,22 0a11,11 0,1 0,-22 0z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M44,50h24v12h-24z"/>
+    </group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M46,66l-4,10 M66,66l-4,10"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M56,66l-4,10"/>
+</vector>

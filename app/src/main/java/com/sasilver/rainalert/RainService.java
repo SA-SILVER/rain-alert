@@ -43,10 +43,10 @@ public class RainService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this, "מתחיל בדיקה..."),
+                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this),
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             } else {
-                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this, "מתחיל בדיקה..."));
+                startForeground(Notifier.ID_SERVICE, Notifier.ongoing(this));
             }
         } catch (Exception e) {
             // e.g. after a reboot Android may not allow background location until the app is opened
@@ -71,12 +71,8 @@ public class RainService extends Service {
         wl.acquire(90_000L);
         worker.execute(() -> {
             try {
-                RainChecker.Outcome o = RainChecker.check(this, false);
-                String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-                String roof = o.roof != null ? " · קורת גג: " + o.roof : "";
-                Notifier.updateOngoing(this, o.status + " · נבדק ב-" + time + roof);
-            } catch (Throwable t) {
-                Notifier.updateOngoing(this, "הבדיקה נכשלה, אנסה שוב בעוד כמה דקות");
+                RainChecker.check(this, false);
+            } catch (Throwable ignored) {
             } finally {
                 if (Prefs.enabled(this)) scheduleAlarm(this, INTERVAL_MS);
                 maybeUpdateInBackground();
