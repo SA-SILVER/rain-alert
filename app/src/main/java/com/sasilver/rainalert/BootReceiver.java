@@ -14,6 +14,11 @@ public class BootReceiver extends BroadcastReceiver {
             RainService.start(c);
         } catch (Exception e) {
             Notifier.needsRestart(c);
+            return;
         }
+        // Without "allow all the time", Android blocks the location for a service started
+        // from the background, so ask the user to open the app once.
+        if (!RainService.hasBackgroundLocation(c)) Notifier.openOnce(c,
+                Intent.ACTION_MY_PACKAGE_REPLACED.equals(a) ? "איפה הגשם עודכנה" : "הטלפון הופעל מחדש");
     }
 }

@@ -30,6 +30,10 @@ final class RainChecker {
         long now = System.currentTimeMillis();
         Location loc = LocationHelper.get(c, 15000);
         if (loc == null) {
+            if (!manual) {
+                Prefs.setBgCheck(c, now, "no_location");
+                if (LocationHelper.hasPermission(c) && !RainService.hasBackgroundLocation(c)) Notifier.openOnce(c, "ההתראות לא מקבלות מיקום");
+            }
             o.status = "אין מיקום כרגע";
             o.detail = LocationHelper.hasPermission(c)
                     ? "ודא שהמיקום בטלפון פועל. אם הטלפון הופעל מחדש – פתח את האפליקציה פעם אחת."
@@ -50,6 +54,7 @@ final class RainChecker {
             o.detail = detailText(r);
             o.ok = true;
         } catch (Exception e) {
+            if (!manual) Prefs.setBgCheck(c, now, "no_network");
             o.status = "אין חיבור לנתוני המכ\"ם";
             o.detail = "אנסה שוב בבדיקה הבאה.";
             Prefs.saveStatus(c, now, o.status, o.detail);
@@ -74,7 +79,8 @@ final class RainChecker {
         Prefs.setLastRoof(c, roof == null ? "" : roof);
         last = o;
 
-        if (!manual) {
+        if (!manual) Prefs.setBgCheck(c, now, "ok");
+        if (Prefs.enabled(c)) {
             AlertPolicy.State st = new AlertPolicy.State(Prefs.lastRainyAt(c), Prefs.eventLevel(c));
             int level = AlertPolicy.onCheck(st, o.result.rainExpected(), now, Roof.desiredLevel(c, roof));
             Prefs.setLastRainyAt(c, st.lastRainyAt);

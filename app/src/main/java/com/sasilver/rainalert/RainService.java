@@ -29,6 +29,17 @@ public class RainService extends Service {
         c.startForegroundService(new Intent(c, RainService.class));
     }
 
+    /** Stop and start again, from the app's own screen, so the service may read the location. */
+    static void restart(Context c) {
+        c.stopService(new Intent(c, RainService.class));
+        c.startForegroundService(new Intent(c, RainService.class));
+    }
+
+    static boolean hasBackgroundLocation(Context c) {
+        return Build.VERSION.SDK_INT < 29 || c.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     static void stop(Context c) {
         cancelAlarm(c);
         c.stopService(new Intent(c, RainService.class));
@@ -61,7 +72,9 @@ public class RainService extends Service {
         instance = this;
         Notifier.clearRestart(this);
         LocationHelper.startUpdates(this);
-        runCheck();
+        long since = System.currentTimeMillis() - Prefs.bgCheckAt(this);
+        if (since > 90_000L || !"ok".equals(Prefs.bgCheckState(this))) runCheck();
+        else scheduleAlarm(this, nextInterval());
         return START_STICKY;
     }
 
@@ -82,9 +95,8 @@ public class RainService extends Service {
     }
 
     /**
-     * Every 5 minutes when rain is within 60 km, otherwise every 15 minutes.
-     * Rain moves at most ~60-100 km/h, so a 15-minute gap is safe when it is that far away,
-     * and it saves battery on dry days.
+     * Every 5 minutes when rain is within 60 km, otherwise every 10 minutes
+     * (showers can also form nearby, so the dry interval stays short).
      */
     private long nextInterval() {
         try {
@@ -92,7 +104,7 @@ public class RainService extends Service {
             double near = i.optDouble("near", -1);
             if (near >= 0 && near <= 60) return INTERVAL_MS;
             if (Prefs.lastMinutes(this) == -2) return INTERVAL_MS; // no data last time: retry soon
-            return 15 * 60_000L;
+            return 10 * 60_000L;
         } catch (Exception e) {
             return INTERVAL_MS;
         }

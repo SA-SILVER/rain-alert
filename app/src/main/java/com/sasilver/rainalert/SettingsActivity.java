@@ -34,13 +34,14 @@ import java.util.List;
 
 public class SettingsActivity extends Activity {
     static final String EXTRA_ENABLE = "enable";
+    static final String EXTRA_BG_LOCATION = "bg_location";
     private static final int REQ_PERMS = 10, REQ_BG = 11;
     private static final int BG = 0xFF12232B;
 
     private LinearLayout col, placesList;
     private Switch alertsSwitch, sleepSwitch;
     private TextView[] sens = new TextView[3], modes = new TextView[2];
-    private TextView sleepTimes, batteryState, bgState, verT;
+    private TextView sleepTimes, batteryState, bgState, verT, bgStatus;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean binding;
 
@@ -74,7 +75,21 @@ public class SettingsActivity extends Activity {
         // alerts
         section("התראות");
         alertsSwitch = sw();
-        col.addView(row("התראות גשם", "בודק כל 5 דקות כשיש גשם באזור וכל 15 כשיבש, גם כשהמסך כבוי", alertsSwitch));
+        col.addView(row("התראות גשם", "בודק כל 5 דקות כשיש גשם באזור וכל 10 כשיבש, גם כשהמסך כבוי", alertsSwitch));
+        bgStatus = Ui.text(this, "", 13.5f, Ui.regular, Ui.FAINT);
+        col.addView(bgStatus);
+        TextView test = Ui.chip(this, "שליחת התראת בדיקה", R.drawable.ic_bell);
+        test.setOnClickListener(v -> {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERMS + 5);
+                return;
+            }
+            Notifier.testAlert(this);
+            if (!Notifier.alertsAllowed(this)) Toast.makeText(this, "ההתראות חסומות בהגדרות הטלפון", Toast.LENGTH_LONG).show();
+        });
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = px(4);
+        col.addView(test, tlp);
         alertsSwitch.setOnCheckedChangeListener((v, on) -> { if (!binding) { if (on) enable(); else disable(); } });
         TextView sound = Ui.chip(this, "שינוי");
         sound.setOnClickListener(v -> {
@@ -159,6 +174,7 @@ public class SettingsActivity extends Activity {
         col.addView(verT);
 
         if (getIntent().getBooleanExtra(EXTRA_ENABLE, false) && !Prefs.enabled(this)) ui.post(this::enable);
+        if (getIntent().getBooleanExtra(EXTRA_BG_LOCATION, false)) ui.post(this::askBackgroundLocation);
     }
 
     @Override protected void onStart() { super.onStart(); MainActivity.appStart(); }
@@ -181,6 +197,13 @@ public class SettingsActivity extends Activity {
         selectSeg(modes, Prefs.roofMode(this) == 1 ? 0 : 1);
         sleepTimes.setText(Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
         sleepTimes.setVisibility(Prefs.sleepOn(this) ? View.VISIBLE : View.GONE);
+
+        long bgAt = Prefs.bgCheckAt(this);
+        String bgSt = Prefs.bgCheckState(this);
+        String when = bgAt == 0 ? "עוד לא הייתה" : new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(bgAt));
+        String how = "ok".equals(bgSt) ? "תקינה" : "no_location".equals(bgSt) ? "לא קיבלה מיקום" : "no_network".equals(bgSt) ? "בלי אינטרנט" : "";
+        bgStatus.setText("בדיקה אחרונה ברקע: " + when + (how.isEmpty() ? "" : " – " + how));
+        bgStatus.setVisibility(Prefs.enabled(this) ? View.VISIBLE : View.GONE);
 
         boolean ignoring = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
         batteryState.setText(ignoring ? "פעיל ✓" : "אישור");

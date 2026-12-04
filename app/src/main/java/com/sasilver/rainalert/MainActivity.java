@@ -48,7 +48,9 @@ public class MainActivity extends Activity {
     }
 
     private SkyView sky;
-    private LinearLayout col, roofCard, offCard;
+    private LinearLayout col, roofCard, offCard, warnCard;
+    private TextView warnTitle, warnText;
+    private android.widget.Button warnBtn;
     private TextView place, hero, status, detail, meta, roofText, verT;
     private TextView roofAction, insideChip;
     private ImageView refresh;
@@ -145,6 +147,17 @@ public class MainActivity extends Activity {
         on.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_ENABLE, true)));
         offCard.addView(on);
         col.addView(offCard);
+
+        // background check is not working
+        warnCard = Ui.card(this);
+        warnCard.setBackground(Ui.round(0x33F4C542, px(24)));
+        warnTitle = Ui.text(this, "", 17, Ui.medium, Ui.WHITE);
+        warnCard.addView(warnTitle);
+        warnText = Ui.text(this, "", 14, Ui.regular, Ui.SOFT);
+        warnCard.addView(warnText);
+        warnBtn = Ui.button(this, "", true);
+        warnCard.addView(warnBtn);
+        col.addView(warnCard);
 
         // under a roof
         roofCard = Ui.card(this);
@@ -267,8 +280,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (Prefs.enabled(this) && RainService.instance == null && LocationHelper.hasPermission(this)) {
-            try { RainService.start(this); } catch (Exception ignored) {}
+        // (Re)start the background check from here, while the app is on screen: a service that
+        // Android started in the background (after an update or a reboot) may not get the location.
+        if (Prefs.enabled(this) && LocationHelper.hasPermission(this)) {
+            try {
+                if (RainService.instance != null && "no_location".equals(Prefs.bgCheckState(this))) RainService.restart(this);
+                else RainService.start(this);
+            } catch (Exception ignored) {}
         }
         ui.post(refresher);
         if (LocationHelper.hasPermission(this) && System.currentTimeMillis() - Prefs.lastCheckAt(this) > 2 * 60_000L) {
@@ -340,6 +358,7 @@ public class MainActivity extends Activity {
 
         // cards
         offCard.setVisibility(on ? View.GONE : View.VISIBLE);
+        renderWarning(on, now);
         if (!manualRoof && roofNow.startsWith("סימנת")) roofNow = "";
         boolean roofOn = on && (manualRoof || !roofNow.isEmpty());
         roofCard.setVisibility(roofOn ? View.VISIBLE : View.GONE);
@@ -357,6 +376,44 @@ public class MainActivity extends Activity {
         radar.setData(o);
         renderTiles(at, now);
         verT.setText("גרסה " + versionName() + (Updater.state.isEmpty() ? "" : "  ·  " + Updater.state));
+    }
+
+    private void renderWarning(boolean on, long now) {
+        String title = null, text = null, btn = null;
+        Runnable act = null;
+        long bgAt = Prefs.bgCheckAt(this);
+        String bg = Prefs.bgCheckState(this);
+        if (on && !Notifier.alertsAllowed(this)) {
+            title = "ההתראות חסומות בטלפון";
+            text = "האפליקציה מזהה גשם, אבל הטלפון לא מאפשר לה להציג התראות.";
+            btn = "פתיחת הגדרות ההתראות";
+            act = () -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                } catch (Exception ignored) {}
+            };
+        } else if (on && "no_location".equals(bg) && !RainService.hasBackgroundLocation(this)) {
+            title = "הבדיקה ברקע לא קיבלה מיקום";
+            text = "אנדרואיד חסם את המיקום כשהאפליקציה הייתה סגורה, ולכן לא נשלחו התראות. הפעלתי אותה מחדש. "
+                    + "כדי שזה לא יקרה שוב, אפשר מיקום \"כל הזמן\". המיקום עדיין לא יוצא מהטלפון.";
+            btn = "אישור מיקום \"כל הזמן\"";
+            act = () -> startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_BG_LOCATION, true));
+        } else if (on && bgAt > 0 && now - bgAt > 40 * 60_000L) {
+            title = "הבדיקה ברקע לא רצה";
+            text = "הבדיקה האחרונה ברקע הייתה ב-" + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(bgAt))
+                    + ". כנראה הטלפון עצר אותה כדי לחסוך בסוללה.";
+            btn = "אפשר פעולה ברקע";
+            act = () -> startActivity(new Intent(this, SettingsActivity.class));
+        }
+        warnCard.setVisibility(title == null ? View.GONE : View.VISIBLE);
+        if (title != null) {
+            warnTitle.setText(title);
+            warnText.setText(text);
+            warnBtn.setText(btn);
+            final Runnable a = act;
+            warnBtn.setOnClickListener(v -> a.run());
+        }
     }
 
     /** One plain sentence under the status. */
@@ -404,7 +461,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         if (at > 0) {
             tileValue[3].setText(new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)));
-            tileSub[3].setText(Prefs.enabled(this) ? "ברקע כל 5–15 דקות" : "התראות כבויות");
+            tileSub[3].setText(Prefs.enabled(this) ? "ברקע כל 5–10 דקות" : "התראות כבויות");
         }
     }
 

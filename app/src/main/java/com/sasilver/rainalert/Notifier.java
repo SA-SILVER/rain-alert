@@ -119,6 +119,38 @@ final class Notifier {
         catch (Exception ignored) {}
     }
 
+    /** Quiet reminder to open the app once (at most every 6 hours). */
+    static void openOnce(Context c, String title) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("rain_alert", Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (now - sp.getLong("openOnceAt", 0) < 6 * 60 * 60_000L) return;
+        sp.edit().putLong("openOnceAt", now).apply();
+        channels(c);
+        Notification n = new Notification.Builder(c, alertChannel(c))
+                .setSmallIcon(R.drawable.ic_stat_rain)
+                .setContentTitle(title)
+                .setContentText("הקש כדי שהתראות הגשם ימשיכו לעבוד ברקע")
+                .setStyle(new Notification.BigTextStyle().bigText("הקש כדי שהתראות הגשם ימשיכו לעבוד ברקע. כדי שזה לא יקרה שוב, אפשר בהגדרות מיקום \"כל הזמן\"."))
+                .setContentIntent(openApp(c))
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build();
+        try { c.getSystemService(NotificationManager.class).notify(ID_RESTART, n); }
+        catch (Exception ignored) {}
+    }
+
+    static void testAlert(Context c) {
+        channels(c);
+        rainAlert(c, "התראת בדיקה", "כך תיראה ותישמע התראה כשגשם מתקרב.", false);
+    }
+
+    static boolean alertsAllowed(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (!nm.areNotificationsEnabled()) return false;
+        android.app.NotificationChannel ch = nm.getNotificationChannel(alertChannel(c));
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
     static void clearRestart(Context c) {
         c.getSystemService(NotificationManager.class).cancel(ID_RESTART);
     }

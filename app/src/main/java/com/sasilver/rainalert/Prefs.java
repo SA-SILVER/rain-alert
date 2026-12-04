@@ -56,6 +56,13 @@ final class Prefs {
     static String info(Context c) { return sp(c).getString("info", "{}"); }
     static void setInfo(Context c, String v) { sp(c).edit().putString("info", v).apply(); }
 
+    /** Health of the last background check: time and "ok" / "no_location" / "no_network". */
+    static long bgCheckAt(Context c) { return sp(c).getLong("bgAt", 0); }
+    static String bgCheckState(Context c) { return sp(c).getString("bgState", ""); }
+    static void setBgCheck(Context c, long at, String state) {
+        sp(c).edit().putLong("bgAt", at).putString("bgState", state).apply();
+    }
+
     static int alertGen(Context c) { return sp(c).getInt("alertGen", 0); }
 
     /** Back to defaults: sensitivity, "under a roof", sleep hours, saved places and the alert sound. */
