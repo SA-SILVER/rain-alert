@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout col, placesList, logList;
     private Switch alertsSwitch, sleepSwitch;
-    private TextView[] sens = new TextView[3], modes = new TextView[2];
+    private TextView[] sens = new TextView[3], modes = new TextView[2], reminds = new TextView[4];
     private TextView sleepTimes, batteryState, bgState, verT, bgStatus;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean binding;
@@ -107,6 +107,12 @@ public class SettingsActivity extends Activity {
         String[] sl = {"כל טפטוף", "גשם קל", "גשם ממשי"};
         int[] sv2 = {10, 20, 30};
         col.addView(segmented(sl, sens, i -> { Prefs.setThreshold(this, sv2[i]); render(); }));
+
+        col.addView(label("תזכורת כשהגשם ממשיך"));
+        int[] rv = {0, 15, 30, 60};
+        col.addView(segmented(new String[]{"כבוי", "15 דק׳", "30 דק׳", "שעה"}, reminds,
+                i -> { Prefs.setRemindMin(this, rv[i]); render(); }));
+        col.addView(note("התראה \"עדיין יורד גשם באזורך\" כל עוד יורד גשם. לא נשלחת כשאתה תחת קורת גג."));
 
         // roof
         section("קורת גג");
@@ -203,6 +209,8 @@ public class SettingsActivity extends Activity {
         int th = Prefs.threshold(this);
         selectSeg(sens, th == 10 ? 0 : th == 30 ? 2 : 1);
         selectSeg(modes, Prefs.roofMode(this) == 1 ? 0 : 1);
+        int rm = Prefs.remindMin(this);
+        selectSeg(reminds, rm == 0 ? 0 : rm == 15 ? 1 : rm == 30 ? 2 : 3);
         sleepTimes.setText(Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
         sleepTimes.setVisibility(Prefs.sleepOn(this) ? View.VISIBLE : View.GONE);
 
@@ -418,6 +426,7 @@ public class SettingsActivity extends Activity {
                         + "• רגישות: גשם קל\n"
                         + "• קורת גג: התראה שקטה, ובלי סימון \"אני בפנים\"\n"
                         + "• שעות שינה: כבויות (23:00–07:00)\n"
+                        + "• תזכורת כשהגשם ממשיך: כל 15 דקות\n"
                         + "• המקומות השמורים יימחקו\n"
                         + "• צליל ההתראה: צליל הגשם המקורי\n\n"
                         + "לא ישתנו: ההתראות נשארות פועלות או כבויות כמו עכשיו, וההרשאות בטלפון (מיקום, סוללה) נשארות כמו שהן.")

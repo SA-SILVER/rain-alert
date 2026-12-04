@@ -84,13 +84,19 @@ final class RainChecker {
         if (Prefs.enabled(c)) {
             AlertPolicy.State st = new AlertPolicy.State(Prefs.lastRainyAt(c), Prefs.eventLevel(c), Prefs.lastAlertAt(c));
             boolean arriving = o.result.minutesUntilRain > 0;
-            int level = AlertPolicy.onCheck(st, o.result.rainExpected(), arriving, now, Roof.desiredLevel(c, roof));
+            int level = AlertPolicy.onCheck(st, o.result.rainExpected(), arriving, now, Roof.desiredLevel(c, roof),
+                    Prefs.remindMin(c) * 60_000L);
             Prefs.setLastRainyAt(c, st.lastRainyAt);
             Prefs.setEventLevel(c, st.eventLevel);
             Prefs.setLastAlertAt(c, st.lastAlertAt);
             String what = o.status + (manual ? " (באפליקציה)" : "");
-            if (level == AlertPolicy.LOUD) {
-                String err = Notifier.rainAlert(c, o.status, o.detail, false);
+            if (level == AlertPolicy.LOUD && st.reason == AlertPolicy.R_REMIND) {
+                String title = o.result.minutesUntilRain == 0 ? "עדיין יורד גשם באזורך" : o.status;
+                String err = Notifier.rainAlert(c, title, outlook(o.result) + "\n" + o.detail, false);
+                Prefs.log(c, what + " – נשלחה תזכורת" + (err == null ? "" : " (" + err + ")"));
+            } else if (level == AlertPolicy.LOUD) {
+                String ol = outlook(o.result);
+                String err = Notifier.rainAlert(c, o.status, (ol.isEmpty() ? "" : ol + "\n") + o.detail, false);
                 Prefs.log(c, what + " – נשלחה התראה" + (err == null ? "" : " (" + err + ")"));
             } else if (level == AlertPolicy.SILENT) {
                 String err = Notifier.rainAlert(c, o.status, o.detail + "\nהתראה שקטה: " + roof, true);
@@ -104,6 +110,16 @@ final class RainChecker {
             }
         }
         return o;
+    }
+
+    /** When it is raining now: will it stop within the next 15 minutes? */
+    static String outlook(Nowcast.Result r) {
+        if (r.minutesUntilRain != 0) return "";
+        for (int m = 1; m < r.minuteDbz.length; m++) {
+            int v = r.minuteDbz[m];
+            if (v == RadarColors.NONE || v < r.threshold) return "צפוי להיחלש בעוד כ-" + m + " דקות.";
+        }
+        return "צפוי להימשך לפחות ברבע השעה הקרובה.";
     }
 
     static String statusText(Nowcast.Result r) {

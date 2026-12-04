@@ -116,6 +116,18 @@ public class NowcastTest {
         AlertPolicy.onCheck(st, true, true, T, AlertPolicy.LOUD);
         for (int m = 5; m <= 30; m += 5) AlertPolicy.onCheck(st, true, false, T + m * MIN, AlertPolicy.LOUD);
         check(AlertPolicy.onCheck(st, true, true, T + 35 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "rainy day, rain arriving again 35 min later -> alert");
+        // reminders while the rain goes on (every 15 minutes)
+        st = new AlertPolicy.State(0, 0, 0);
+        long R = 15 * MIN;
+        check(AlertPolicy.onCheck(st, true, false, T, AlertPolicy.LOUD, R) == AlertPolicy.LOUD, "rain starts -> alert");
+        check(AlertPolicy.onCheck(st, true, false, T + 5 * MIN, AlertPolicy.LOUD, R) == AlertPolicy.NONE, "5 min later -> nothing");
+        check(AlertPolicy.onCheck(st, true, false, T + 10 * MIN, AlertPolicy.LOUD, R) == AlertPolicy.NONE, "10 min later -> nothing");
+        check(AlertPolicy.onCheck(st, true, false, T + 15 * MIN, AlertPolicy.LOUD, R) == AlertPolicy.LOUD && st.reason == AlertPolicy.R_REMIND, "15 min later -> reminder");
+        check(AlertPolicy.onCheck(st, true, false, T + 29 * MIN, AlertPolicy.LOUD, R) == AlertPolicy.LOUD, "14 min after (slack) -> reminder");
+        check(AlertPolicy.onCheck(st, true, false, T + 35 * MIN, AlertPolicy.SILENT, R) == AlertPolicy.NONE, "under a roof -> no reminder");
+        st = new AlertPolicy.State(0, 0, 0);
+        AlertPolicy.onCheck(st, true, false, T, AlertPolicy.LOUD, 0);
+        check(AlertPolicy.onCheck(st, true, false, T + 20 * MIN, AlertPolicy.LOUD, 0) == AlertPolicy.NONE, "reminders off -> nothing");
         // state left by an older version: level set, but no alert time on record
         st = new AlertPolicy.State(T - 5 * MIN, AlertPolicy.LOUD, 0);
         check(AlertPolicy.onCheck(st, true, false, T, AlertPolicy.LOUD) == AlertPolicy.LOUD, "old state without alert time -> alert now");

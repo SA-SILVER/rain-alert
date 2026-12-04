@@ -16,7 +16,7 @@ public final class AlertPolicy {
     public static final int NONE = 0, SILENT = 1, LOUD = 2;
 
     /** Why the last decision was made (for the in-app log). */
-    public static final int R_DRY = 0, R_ALERT = 1, R_ALREADY = 2, R_MUTED = 3;
+    public static final int R_DRY = 0, R_ALERT = 1, R_ALREADY = 2, R_MUTED = 3, R_REMIND = 4;
 
     public static final class State {
         public long lastRainyAt, lastAlertAt;
@@ -33,6 +33,14 @@ public final class AlertPolicy {
      * @return level to notify with now, or NONE. Updates the state.
      */
     public static int onCheck(State s, boolean rainy, boolean arriving, long now, int desired) {
+        return onCheck(s, rainy, arriving, now, desired, 0);
+    }
+
+    /**
+     * @param remindMs while the rain goes on, remind every this long (0 = never). Reminders are
+     *                 only sent when a normal alert is allowed (not under a roof).
+     */
+    public static int onCheck(State s, boolean rainy, boolean arriving, long now, int desired, long remindMs) {
         if (!rainy) { s.reason = R_DRY; return NONE; }
         if (s.lastAlertAt <= 0) s.eventLevel = NONE;   // no alert on record: nothing to hold back
         boolean newShower = now - s.lastRainyAt > NEW_SHOWER_GAP_MS;
@@ -43,6 +51,12 @@ public final class AlertPolicy {
             s.lastAlertAt = now;
             s.reason = R_ALERT;
             return desired;
+        }
+        if (remindMs > 0 && desired == LOUD && s.eventLevel == LOUD
+                && now - s.lastAlertAt >= remindMs - 90_000L) {      // small slack: checks are not exactly on time
+            s.lastAlertAt = now;
+            s.reason = R_REMIND;
+            return LOUD;
         }
         s.reason = desired == NONE ? R_MUTED : R_ALREADY;
         return NONE;

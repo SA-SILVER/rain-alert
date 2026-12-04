@@ -63,6 +63,10 @@ final class Prefs {
         sp(c).edit().putLong("bgAt", at).putString("bgState", state).apply();
     }
 
+    /** Reminder while the rain goes on, in minutes (0 = off). */
+    static int remindMin(Context c) { return sp(c).getInt("remindMin", 15); }
+    static void setRemindMin(Context c, int v) { sp(c).edit().putInt("remindMin", v).apply(); }
+
     static long lastAlertAt(Context c) { return sp(c).getLong("lastAlertAt", 0); }
     static void setLastAlertAt(Context c, long v) { sp(c).edit().putLong("lastAlertAt", v).apply(); }
 
@@ -89,7 +93,7 @@ final class Prefs {
         sp(c).edit()
                 .remove("threshold").remove("roofMode").remove("roofUntil")
                 .remove("sleepOn").remove("sleepFrom").remove("sleepTo")
-                .remove("places").remove("lastRoof")
+                .remove("places").remove("lastRoof").remove("remindMin")
                 .putInt("alertGen", alertGen(c) + 1)
                 .apply();
     }
