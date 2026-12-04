@@ -74,8 +74,19 @@ public class SettingsActivity extends Activity {
         // alerts
         section("התראות");
         alertsSwitch = sw();
-        col.addView(row("התראות גשם", "בדיקה כל 5 דקות, גם כשהמסך כבוי", alertsSwitch));
+        col.addView(row("התראות גשם", "בודק כל 5 דקות כשיש גשם באזור וכל 15 כשיבש, גם כשהמסך כבוי", alertsSwitch));
         alertsSwitch.setOnCheckedChangeListener((v, on) -> { if (!binding) { if (on) enable(); else disable(); } });
+        TextView sound = Ui.chip(this, "שינוי");
+        sound.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_ALERT));
+            } catch (Exception e) {
+                open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            }
+        });
+        col.addView(row("צליל ההתראה", "טיפות גשם, שונה מצליל ההודעות הרגיל. אפשר לבחור צליל אחר.", sound));
         col.addView(label("מתי להתריע"));
         String[] sl = {"כל טפטוף", "גשם קל", "גשם ממשי"};
         int[] sv2 = {10, 20, 30};

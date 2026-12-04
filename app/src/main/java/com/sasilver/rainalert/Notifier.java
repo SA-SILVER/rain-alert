@@ -10,7 +10,7 @@ import android.content.Intent;
 final class Notifier {
     private Notifier() {}
 
-    static final String CH_ALERT = "rain_alerts";
+    static final String CH_ALERT = "rain_alerts_drops";
     static final String CH_SERVICE = "rain_service_min";
     static final String CH_QUIET = "rain_alerts_quiet";
     static final int ID_SERVICE = 1;
@@ -19,9 +19,16 @@ final class Notifier {
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        try { nm.deleteNotificationChannel("rain_alerts"); } catch (Exception ignored) {} // old channel, default sound
         NotificationChannel a = new NotificationChannel(CH_ALERT, "התראות גשם", NotificationManager.IMPORTANCE_HIGH);
         a.setDescription("התראה כשגשם עומד להתחיל במקום שבו אתה נמצא");
+        a.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.rain_drops),
+                new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build());
         a.enableVibration(true);
+        a.setVibrationPattern(new long[]{0, 90, 110, 90, 110, 260}); // drip, drip, drop
         nm.createNotificationChannel(a);
         NotificationChannel q = new NotificationChannel(CH_QUIET, "התראות גשם שקטות (קורת גג)", NotificationManager.IMPORTANCE_LOW);
         q.setDescription("התראה בלי צליל ורטט כשאתה בבית, ישן או תחת קורת גג");
@@ -42,7 +49,7 @@ final class Notifier {
     static Notification ongoing(Context c) {
         return new Notification.Builder(c, CH_SERVICE)
                 .setSmallIcon(R.drawable.ic_stat_rain)
-                .setContentTitle("התראת גשם פועלת ברקע")
+                .setContentTitle("איפה הגשם פועלת ברקע")
                 .setContentText("תקבל התראה רק כשגשם מתקרב")
                 .setContentIntent(openApp(c))
                 .setOngoing(true)
@@ -90,7 +97,7 @@ final class Notifier {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH_QUIET)
                 .setSmallIcon(R.drawable.ic_stat_rain)
-                .setContentTitle("גרסה חדשה של התראת גשם מוכנה")
+                .setContentTitle("גרסה חדשה של איפה הגשם מוכנה")
                 .setContentText("הקש כדי לאשר את העדכון (פעם אחת בלבד)")
                 .setContentIntent(pi)
                 .setAutoCancel(true)

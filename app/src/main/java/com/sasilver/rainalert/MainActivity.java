@@ -404,7 +404,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         if (at > 0) {
             tileValue[3].setText(new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)));
-            tileSub[3].setText(Prefs.enabled(this) ? "ברקע כל 5 דקות" : "התראות כבויות");
+            tileSub[3].setText(Prefs.enabled(this) ? "ברקע כל 5–15 דקות" : "התראות כבויות");
         }
     }
 

@@ -74,11 +74,28 @@ public class RainService extends Service {
                 RainChecker.check(this, false);
             } catch (Throwable ignored) {
             } finally {
-                if (Prefs.enabled(this)) scheduleAlarm(this, INTERVAL_MS);
+                if (Prefs.enabled(this)) scheduleAlarm(this, nextInterval());
                 maybeUpdateInBackground();
                 if (wl.isHeld()) wl.release();
             }
         });
+    }
+
+    /**
+     * Every 5 minutes when rain is within 60 km, otherwise every 15 minutes.
+     * Rain moves at most ~60-100 km/h, so a 15-minute gap is safe when it is that far away,
+     * and it saves battery on dry days.
+     */
+    private long nextInterval() {
+        try {
+            org.json.JSONObject i = new org.json.JSONObject(Prefs.info(this));
+            double near = i.optDouble("near", -1);
+            if (near >= 0 && near <= 60) return INTERVAL_MS;
+            if (Prefs.lastMinutes(this) == -2) return INTERVAL_MS; // no data last time: retry soon
+            return 15 * 60_000L;
+        } catch (Exception e) {
+            return INTERVAL_MS;
+        }
     }
 
     private static long lastUpdateCheck;
