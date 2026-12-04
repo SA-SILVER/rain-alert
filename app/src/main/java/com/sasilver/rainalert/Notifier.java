@@ -10,7 +10,7 @@ import android.content.Intent;
 final class Notifier {
     private Notifier() {}
 
-    private static final String CH_ALERT_BASE = "rain_alerts_drops";
+    private static final String CH_ALERT_BASE = "rain_alerts_rain";
 
     /**
      * The alert channel id. Android remembers a channel's sound even after it is deleted,
@@ -29,19 +29,22 @@ final class Notifier {
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         try { nm.deleteNotificationChannel("rain_alerts"); } catch (Exception ignored) {} // old channel, default sound
+        for (int g = 0; g <= 9; g++) {   // channels of the earlier "drops" sound
+            try { nm.deleteNotificationChannel(g == 0 ? "rain_alerts_drops" : "rain_alerts_drops_" + g); } catch (Exception ignored) {}
+        }
         int gen = Prefs.alertGen(c);
         for (int g = 0; g < gen; g++) {
             try { nm.deleteNotificationChannel(g == 0 ? CH_ALERT_BASE : CH_ALERT_BASE + "_" + g); } catch (Exception ignored) {}
         }
         NotificationChannel a = new NotificationChannel(alertChannel(c), "התראות גשם", NotificationManager.IMPORTANCE_HIGH);
         a.setDescription("התראה כשגשם עומד להתחיל במקום שבו אתה נמצא");
-        a.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.rain_drops),
+        a.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.rain_sound),
                 new android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build());
         a.enableVibration(true);
-        a.setVibrationPattern(new long[]{0, 90, 110, 90, 110, 260}); // drip, drip, drop
+        a.setVibrationPattern(new long[]{0, 70, 60, 70, 60, 70, 60, 300}); // pitter-patter
         nm.createNotificationChannel(a);
         NotificationChannel q = new NotificationChannel(CH_QUIET, "התראות גשם שקטות (קורת גג)", NotificationManager.IMPORTANCE_LOW);
         q.setDescription("התראה בלי צליל ורטט כשאתה בבית, ישן או תחת קורת גג");

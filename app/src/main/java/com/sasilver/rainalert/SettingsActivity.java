@@ -101,7 +101,7 @@ public class SettingsActivity extends Activity {
                 open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             }
         });
-        col.addView(row("צליל ההתראה", "טיפות גשם, שונה מצליל ההודעות הרגיל. אפשר לבחור צליל אחר.", sound));
+        col.addView(row("צליל ההתראה", "צליל של גשם, שונה מצליל ההודעות הרגיל. אפשר לבחור צליל אחר.", sound));
         col.addView(label("מתי להתריע"));
         String[] sl = {"כל טפטוף", "גשם קל", "גשם ממשי"};
         int[] sv2 = {10, 20, 30};
@@ -132,10 +132,10 @@ public class SettingsActivity extends Activity {
         // background
         section("פעולה ברקע");
         batteryState = Ui.chip(this, "");
-        batteryState.setOnClickListener(v -> askBattery());
+        batteryState.setOnClickListener(v -> onBatteryChip());
         col.addView(row("בלי הגבלת סוללה", "כדי שההתראה תגיע גם כשהטלפון במנוחה", batteryState));
         bgState = Ui.chip(this, "");
-        bgState.setOnClickListener(v -> askBackgroundLocation());
+        bgState.setOnClickListener(v -> onBgChip());
         col.addView(row("מיקום \"כל הזמן\"", "חוזר לפעול לבד אחרי הפעלה מחדש ואחרי עדכון", bgState));
         TextView hide = Ui.chip(this, "הסתרה");
         hide.setOnClickListener(v -> {
@@ -206,12 +206,10 @@ public class SettingsActivity extends Activity {
         bgStatus.setVisibility(Prefs.enabled(this) ? View.VISIBLE : View.GONE);
 
         boolean ignoring = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
-        batteryState.setText(ignoring ? "פעיל ✓" : "אישור");
-        batteryState.setEnabled(!ignoring);
+        batteryState.setText(ignoring ? "פעיל ✓ · שינוי" : "אישור");
         boolean bg = Build.VERSION.SDK_INT < 29
                 || checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        bgState.setText(bg ? "פעיל ✓" : "אישור");
-        bgState.setEnabled(!bg);
+        bgState.setText(bg ? "פעיל ✓ · שינוי" : "אישור");
 
         placesList.removeAllViews();
         try {
@@ -357,6 +355,23 @@ public class SettingsActivity extends Activity {
         if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) askBattery();
     }
 
+    /** Battery: ask when not allowed yet, otherwise open the system list where it can be turned off. */
+    private void onBatteryChip() {
+        if (getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            catch (Exception e) { open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS); }
+            Toast.makeText(this, "בחר \"הכול\" ואז את איפה הגשם כדי לשנות", Toast.LENGTH_LONG).show();
+        } else askBattery();
+    }
+
+    /** Location "all the time": ask when not allowed yet, otherwise open the app's permissions. */
+    private void onBgChip() {
+        if (RainService.hasBackgroundLocation(this)) {
+            open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            Toast.makeText(this, "הרשאות ← מיקום", Toast.LENGTH_LONG).show();
+        } else askBackgroundLocation();
+    }
+
     private void askBattery() {
         try {
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
@@ -384,7 +399,7 @@ public class SettingsActivity extends Activity {
                         + "• קורת גג: התראה שקטה, ובלי סימון \"אני בפנים\"\n"
                         + "• שעות שינה: כבויות (23:00–07:00)\n"
                         + "• המקומות השמורים יימחקו\n"
-                        + "• צליל ההתראה: טיפות הגשם המקוריות\n\n"
+                        + "• צליל ההתראה: צליל הגשם המקורי\n\n"
                         + "לא ישתנו: ההתראות נשארות פועלות או כבויות כמו עכשיו, וההרשאות בטלפון (מיקום, סוללה) נשארות כמו שהן.")
                 .setPositiveButton("שחזור", (d, w) -> {
                     Prefs.resetDefaults(this);
