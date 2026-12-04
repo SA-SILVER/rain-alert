@@ -96,8 +96,9 @@ final class RainChecker {
                 String err = Notifier.rainAlert(c, o.status, o.detail + "\nהתראה שקטה: " + roof, true);
                 Prefs.log(c, what + " – נשלחה התראה שקטה, " + roof + (err == null ? "" : " (" + err + ")"));
             } else if (st.reason == AlertPolicy.R_ALREADY && (arriving || manual)) {
+                boolean today = now - st.lastAlertAt < 12 * 60 * 60_000L;
                 Prefs.log(c, what + " – כבר נשלחה התראה על הגשם הזה ב-"
-                        + new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date(st.lastAlertAt)));
+                        + new java.text.SimpleDateFormat(today ? "HH:mm" : "dd/MM HH:mm", Locale.US).format(new java.util.Date(st.lastAlertAt)));
             } else if (st.reason == AlertPolicy.R_MUTED) {
                 Prefs.log(c, what + " – בלי התראה: קורת גג (" + roof + ")");
             }

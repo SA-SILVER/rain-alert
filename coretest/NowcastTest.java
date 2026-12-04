@@ -116,6 +116,9 @@ public class NowcastTest {
         AlertPolicy.onCheck(st, true, true, T, AlertPolicy.LOUD);
         for (int m = 5; m <= 30; m += 5) AlertPolicy.onCheck(st, true, false, T + m * MIN, AlertPolicy.LOUD);
         check(AlertPolicy.onCheck(st, true, true, T + 35 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "rainy day, rain arriving again 35 min later -> alert");
+        // state left by an older version: level set, but no alert time on record
+        st = new AlertPolicy.State(T - 5 * MIN, AlertPolicy.LOUD, 0);
+        check(AlertPolicy.onCheck(st, true, false, T, AlertPolicy.LOUD) == AlertPolicy.LOUD, "old state without alert time -> alert now");
         st = new AlertPolicy.State(0, 0, 0);
         check(AlertPolicy.onCheck(st, true, true, T, AlertPolicy.NONE) == AlertPolicy.NONE && st.reason == AlertPolicy.R_MUTED, "under roof, mode none -> no alert");
         check(AlertPolicy.onCheck(st, true, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "left the roof, rain still coming -> loud");

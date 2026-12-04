@@ -34,6 +34,7 @@ public final class AlertPolicy {
      */
     public static int onCheck(State s, boolean rainy, boolean arriving, long now, int desired) {
         if (!rainy) { s.reason = R_DRY; return NONE; }
+        if (s.lastAlertAt <= 0) s.eventLevel = NONE;   // no alert on record: nothing to hold back
         boolean newShower = now - s.lastRainyAt > NEW_SHOWER_GAP_MS;
         s.lastRainyAt = now;
         if (newShower || (arriving && now - s.lastAlertAt > REALERT_MS)) s.eventLevel = NONE;
