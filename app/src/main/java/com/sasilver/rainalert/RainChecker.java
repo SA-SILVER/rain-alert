@@ -32,6 +32,7 @@ final class RainChecker {
         if (loc == null) {
             if (!manual) {
                 Prefs.setBgCheck(c, now, "no_location");
+                Prefs.log(c, "בדיקה ברקע: לא התקבל מיקום");
                 if (LocationHelper.hasPermission(c) && !RainService.hasBackgroundLocation(c)) Notifier.openOnce(c, "ההתראות לא מקבלות מיקום");
             }
             o.status = "אין מיקום כרגע";
@@ -54,7 +55,7 @@ final class RainChecker {
             o.detail = detailText(r);
             o.ok = true;
         } catch (Exception e) {
-            if (!manual) Prefs.setBgCheck(c, now, "no_network");
+            if (!manual) { Prefs.setBgCheck(c, now, "no_network"); Prefs.log(c, "בדיקה ברקע: אין חיבור לנתוני המכ״ם"); }
             o.status = "אין חיבור לנתוני המכ\"ם";
             o.detail = "אנסה שוב בבדיקה הבאה.";
             Prefs.saveStatus(c, now, o.status, o.detail);
@@ -81,12 +82,25 @@ final class RainChecker {
 
         if (!manual) Prefs.setBgCheck(c, now, "ok");
         if (Prefs.enabled(c)) {
-            AlertPolicy.State st = new AlertPolicy.State(Prefs.lastRainyAt(c), Prefs.eventLevel(c));
-            int level = AlertPolicy.onCheck(st, o.result.rainExpected(), now, Roof.desiredLevel(c, roof));
+            AlertPolicy.State st = new AlertPolicy.State(Prefs.lastRainyAt(c), Prefs.eventLevel(c), Prefs.lastAlertAt(c));
+            boolean arriving = o.result.minutesUntilRain > 0;
+            int level = AlertPolicy.onCheck(st, o.result.rainExpected(), arriving, now, Roof.desiredLevel(c, roof));
             Prefs.setLastRainyAt(c, st.lastRainyAt);
             Prefs.setEventLevel(c, st.eventLevel);
-            if (level == AlertPolicy.LOUD) Notifier.rainAlert(c, o.status, o.detail, false);
-            else if (level == AlertPolicy.SILENT) Notifier.rainAlert(c, o.status, o.detail + "\nהתראה שקטה: " + roof, true);
+            Prefs.setLastAlertAt(c, st.lastAlertAt);
+            String what = o.status + (manual ? " (באפליקציה)" : "");
+            if (level == AlertPolicy.LOUD) {
+                String err = Notifier.rainAlert(c, o.status, o.detail, false);
+                Prefs.log(c, what + " – נשלחה התראה" + (err == null ? "" : " (" + err + ")"));
+            } else if (level == AlertPolicy.SILENT) {
+                String err = Notifier.rainAlert(c, o.status, o.detail + "\nהתראה שקטה: " + roof, true);
+                Prefs.log(c, what + " – נשלחה התראה שקטה, " + roof + (err == null ? "" : " (" + err + ")"));
+            } else if (st.reason == AlertPolicy.R_ALREADY && (arriving || manual)) {
+                Prefs.log(c, what + " – כבר נשלחה התראה על הגשם הזה ב-"
+                        + new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date(st.lastAlertAt)));
+            } else if (st.reason == AlertPolicy.R_MUTED) {
+                Prefs.log(c, what + " – בלי התראה: קורת גג (" + roof + ")");
+            }
         }
         return o;
     }

@@ -38,7 +38,7 @@ public class SettingsActivity extends Activity {
     private static final int REQ_PERMS = 10, REQ_BG = 11;
     private static final int BG = 0xFF12232B;
 
-    private LinearLayout col, placesList;
+    private LinearLayout col, placesList, logList;
     private Switch alertsSwitch, sleepSwitch;
     private TextView[] sens = new TextView[3], modes = new TextView[2];
     private TextView sleepTimes, batteryState, bgState, verT, bgStatus;
@@ -85,6 +85,7 @@ public class SettingsActivity extends Activity {
                 return;
             }
             Notifier.testAlert(this);
+            render();
             if (!Notifier.alertsAllowed(this)) Toast.makeText(this, "ההתראות חסומות בהגדרות הטלפון", Toast.LENGTH_LONG).show();
         });
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -148,6 +149,13 @@ public class SettingsActivity extends Activity {
             }
         });
         col.addView(row("הודעת רקע", "אנדרואיד מציג הודעה שקטה כל עוד הבדיקה פועלת. אפשר לכבות אותה, וההתראות על גשם ימשיכו להגיע.", hide));
+
+        // log of recent alert decisions
+        section("יומן התראות");
+        col.addView(note("מה האפליקציה החליטה בבדיקות האחרונות שבהן היה גשם בדרך. נשמר רק בטלפון."));
+        logList = new LinearLayout(this);
+        logList.setOrientation(LinearLayout.VERTICAL);
+        col.addView(logList);
 
         // reset
         section("שחזור");
@@ -221,6 +229,18 @@ public class SettingsActivity extends Activity {
                 del.setPadding(px(12), px(10), px(12), px(10));
                 del.setOnClickListener(v -> deletePlace(idx));
                 placesList.addView(row(a.getJSONObject(i).getString("n"), null, del));
+            }
+        } catch (Exception ignored) {}
+        logList.removeAllViews();
+        try {
+            org.json.JSONArray lg = new org.json.JSONArray(Prefs.logJson(this));
+            if (lg.length() == 0) logList.addView(note("עוד אין רישומים."));
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US);
+            for (int i = 0; i < lg.length(); i++) {
+                JSONObject e = lg.getJSONObject(i);
+                TextView t = Ui.text(this, f.format(new java.util.Date(e.getLong("t"))) + "   " + e.getString("m"), 13, Ui.regular, Ui.SOFT);
+                t.setPadding(0, px(3), 0, px(3));
+                logList.addView(t);
             }
         } catch (Exception ignored) {}
         verT.setText(verT.getText().toString().split(" · ")[0] + (Updater.state.isEmpty() ? " · מתעדכנת לבד" : " · " + Updater.state));

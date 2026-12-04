@@ -63,6 +63,25 @@ final class Prefs {
         sp(c).edit().putLong("bgAt", at).putString("bgState", state).apply();
     }
 
+    static long lastAlertAt(Context c) { return sp(c).getLong("lastAlertAt", 0); }
+    static void setLastAlertAt(Context c, long v) { sp(c).edit().putLong("lastAlertAt", v).apply(); }
+
+    /** Short on-device log of alert decisions, newest first (kept to 15 lines). */
+    static synchronized void log(Context c, String line) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(sp(c).getString("log", "[]"));
+            org.json.JSONArray b = new org.json.JSONArray();
+            org.json.JSONObject e = new org.json.JSONObject();
+            e.put("t", System.currentTimeMillis());
+            e.put("m", line);
+            b.put(e);
+            for (int i = 0; i < Math.min(14, a.length()); i++) b.put(a.get(i));
+            sp(c).edit().putString("log", b.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    static String logJson(Context c) { return sp(c).getString("log", "[]"); }
+
     static int alertGen(Context c) { return sp(c).getInt("alertGen", 0); }
 
     /** Back to defaults: sensitivity, "under a roof", sleep hours, saved places and the alert sound. */

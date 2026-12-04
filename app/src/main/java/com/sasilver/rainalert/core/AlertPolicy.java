@@ -1,35 +1,49 @@
 package com.sasilver.rainalert.core;
 
 /**
- * Decides when to notify. A "rain event" is a run of rainy forecasts with gaps
- * shorter than QUIET_GAP_MS. Within one event the user gets at most one alert
- * per level, so a silent alert at home can still be followed by a normal alert
- * after leaving, if the rain is still coming.
+ * Decides when to notify.
+ * - A new shower: rain is expected after at least NEW_SHOWER_GAP_MS without any rain forecast.
+ * - More rain coming: it is dry at the user now, rain is on its way again, and the last
+ *   alert was more than REALERT_MS ago (long rainy days with breaks get new alerts).
+ * - Within one shower the user gets at most one alert per level, so a silent alert at home
+ *   can still be followed by a normal alert after leaving.
  */
 public final class AlertPolicy {
     private AlertPolicy() {}
 
-    public static final long QUIET_GAP_MS = 40 * 60_000L;
+    public static final long NEW_SHOWER_GAP_MS = 20 * 60_000L;
+    public static final long REALERT_MS = 30 * 60_000L;
     public static final int NONE = 0, SILENT = 1, LOUD = 2;
 
+    /** Why the last decision was made (for the in-app log). */
+    public static final int R_DRY = 0, R_ALERT = 1, R_ALREADY = 2, R_MUTED = 3;
+
     public static final class State {
-        public long lastRainyAt;
-        public int eventLevel;
-        public State(long lastRainyAt, int eventLevel) { this.lastRainyAt = lastRainyAt; this.eventLevel = eventLevel; }
+        public long lastRainyAt, lastAlertAt;
+        public int eventLevel, reason;
+        public State(long lastRainyAt, int eventLevel, long lastAlertAt) {
+            this.lastRainyAt = lastRainyAt; this.eventLevel = eventLevel; this.lastAlertAt = lastAlertAt;
+        }
     }
 
     /**
-     * @param desired level allowed right now (LOUD normally, SILENT/NONE under a roof)
+     * @param rainy    rain expected at the user within the lookahead (including now)
+     * @param arriving it is dry at the user now and rain is on its way
+     * @param desired  level allowed right now (LOUD normally, SILENT/NONE under a roof)
      * @return level to notify with now, or NONE. Updates the state.
      */
-    public static int onCheck(State s, boolean rainy, long now, int desired) {
-        if (!rainy) return NONE;
-        if (now - s.lastRainyAt > QUIET_GAP_MS) s.eventLevel = NONE;
+    public static int onCheck(State s, boolean rainy, boolean arriving, long now, int desired) {
+        if (!rainy) { s.reason = R_DRY; return NONE; }
+        boolean newShower = now - s.lastRainyAt > NEW_SHOWER_GAP_MS;
         s.lastRainyAt = now;
+        if (newShower || (arriving && now - s.lastAlertAt > REALERT_MS)) s.eventLevel = NONE;
         if (desired > s.eventLevel) {
             s.eventLevel = desired;
+            s.lastAlertAt = now;
+            s.reason = R_ALERT;
             return desired;
         }
+        s.reason = desired == NONE ? R_MUTED : R_ALREADY;
         return NONE;
     }
 

@@ -104,19 +104,25 @@ public class NowcastTest {
 
         // ---- alert policy ("קורת גג") ----
         long T = 1_000_000_000L, MIN = 60_000L;
-        AlertPolicy.State st = new AlertPolicy.State(0, 0);
-        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.LOUD) == AlertPolicy.LOUD, "first rain -> loud alert");
-        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "same event -> no repeat");
-        check(AlertPolicy.onCheck(st, false, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "dry -> nothing");
-        check(AlertPolicy.onCheck(st, true, T + 30 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "short gap -> same event");
-        check(AlertPolicy.onCheck(st, true, T + 80 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "after 40+ min dry -> new alert");
-        st = new AlertPolicy.State(0, 0);
-        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.NONE) == AlertPolicy.NONE, "under roof, mode none -> no alert");
-        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "left the roof, rain still coming -> loud");
-        st = new AlertPolicy.State(0, 0);
-        check(AlertPolicy.onCheck(st, true, T, AlertPolicy.SILENT) == AlertPolicy.SILENT, "under roof, silent mode -> silent alert");
-        check(AlertPolicy.onCheck(st, true, T + 5 * MIN, AlertPolicy.SILENT) == AlertPolicy.NONE, "silent not repeated");
-        check(AlertPolicy.onCheck(st, true, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "silent then outside -> loud");
+        AlertPolicy.State st = new AlertPolicy.State(0, 0, 0);
+        check(AlertPolicy.onCheck(st, true, true, T, AlertPolicy.LOUD) == AlertPolicy.LOUD, "first rain -> loud alert");
+        check(AlertPolicy.onCheck(st, true, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "same shower -> no repeat");
+        check(AlertPolicy.onCheck(st, true, false, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "raining -> no repeat");
+        check(AlertPolicy.onCheck(st, false, false, T + 15 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "dry -> nothing");
+        check(AlertPolicy.onCheck(st, true, true, T + 25 * MIN, AlertPolicy.LOUD) == AlertPolicy.NONE, "15 min gap, 25 since alert -> same shower");
+        check(AlertPolicy.onCheck(st, true, true, T + 50 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "25 min dry -> new shower alert");
+        // long rainy day: forecasts never dry for 20 min, but a break with rain arriving again
+        st = new AlertPolicy.State(0, 0, 0);
+        AlertPolicy.onCheck(st, true, true, T, AlertPolicy.LOUD);
+        for (int m = 5; m <= 30; m += 5) AlertPolicy.onCheck(st, true, false, T + m * MIN, AlertPolicy.LOUD);
+        check(AlertPolicy.onCheck(st, true, true, T + 35 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "rainy day, rain arriving again 35 min later -> alert");
+        st = new AlertPolicy.State(0, 0, 0);
+        check(AlertPolicy.onCheck(st, true, true, T, AlertPolicy.NONE) == AlertPolicy.NONE && st.reason == AlertPolicy.R_MUTED, "under roof, mode none -> no alert");
+        check(AlertPolicy.onCheck(st, true, true, T + 5 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "left the roof, rain still coming -> loud");
+        st = new AlertPolicy.State(0, 0, 0);
+        check(AlertPolicy.onCheck(st, true, true, T, AlertPolicy.SILENT) == AlertPolicy.SILENT, "under roof, silent mode -> silent alert");
+        check(AlertPolicy.onCheck(st, true, true, T + 5 * MIN, AlertPolicy.SILENT) == AlertPolicy.NONE && st.reason == AlertPolicy.R_ALREADY, "silent not repeated");
+        check(AlertPolicy.onCheck(st, true, true, T + 10 * MIN, AlertPolicy.LOUD) == AlertPolicy.LOUD, "silent then outside -> loud");
         check(AlertPolicy.inWindow(23 * 60 + 30, 23 * 60, 7 * 60) && AlertPolicy.inWindow(3 * 60, 23 * 60, 7 * 60)
                 && !AlertPolicy.inWindow(12 * 60, 23 * 60, 7 * 60) && !AlertPolicy.inWindow(7 * 60, 23 * 60, 7 * 60),
                 "sleep window across midnight");

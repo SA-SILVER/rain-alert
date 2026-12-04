@@ -75,23 +75,36 @@ final class Notifier {
                 .build();
     }
 
-    static void rainAlert(Context c, String title, String detail, boolean quiet) {
-        Notification.Builder b = new Notification.Builder(c, quiet ? CH_QUIET : alertChannel(c))
-                .setSmallIcon(R.drawable.ic_stat_rain)
-                .setContentTitle("☔ " + title)
-                .setContentText(detail)
-                .setStyle(new Notification.BigTextStyle().bigText(detail))
-                .setContentIntent(openApp(c))
-                .setCategory(Notification.CATEGORY_REMINDER)
-                .setAutoCancel(true);
-        if (!quiet) {
-            PendingIntent inside = PendingIntent.getBroadcast(c, 5, new Intent(c, RoofActionReceiver.class),
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            b.addAction(new Notification.Action.Builder(null, "אני בפנים, שקט לשעה", inside).build());
+    /** Posts a rain alert. Returns null when shown, or a short reason when it could not be. */
+    static String rainAlert(Context c, String title, String detail, boolean quiet) {
+        try {
+            channels(c);
+            Notification.Builder b = new Notification.Builder(c, quiet ? CH_QUIET : alertChannel(c))
+                    .setSmallIcon(R.drawable.ic_stat_rain)
+                    .setContentTitle("☔ " + title)
+                    .setContentText(detail)
+                    .setStyle(new Notification.BigTextStyle().bigText(detail))
+                    .setContentIntent(openApp(c))
+                    .setCategory(Notification.CATEGORY_MESSAGE)
+                    .setShowWhen(true)
+                    .setWhen(System.currentTimeMillis())
+                    .setAutoCancel(true);   // stays until you swipe it away or tap it, like a message
+            if (!quiet) {
+                PendingIntent inside = PendingIntent.getBroadcast(c, 5, new Intent(c, RoofActionReceiver.class),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                b.addAction(new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_house),
+                        "אני בפנים, שקט לשעה", inside).build());
+            }
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            nm.notify(ID_ALERT, b.build());
+            if (!nm.areNotificationsEnabled()) return "ההתראות חסומות בטלפון";
+            android.app.NotificationChannel ch = nm.getNotificationChannel(quiet ? CH_QUIET : alertChannel(c));
+            if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return "קטגוריית ההתראות כבויה";
+            return null;
+        } catch (Throwable t) {
+            return "שגיאה: " + t.getClass().getSimpleName();
         }
-        Notification n = b.build();
-        try { c.getSystemService(NotificationManager.class).notify(ID_ALERT, n); }
-        catch (Exception ignored) {}
     }
 
     static void needsRestart(Context c) {
@@ -144,7 +157,8 @@ final class Notifier {
 
     static void testAlert(Context c) {
         channels(c);
-        rainAlert(c, "התראת בדיקה", "כך תיראה ותישמע התראה כשגשם מתקרב.", false);
+        String err = rainAlert(c, "התראת בדיקה", "כך תיראה ותישמע התראה כשגשם מתקרב.", false);
+        Prefs.log(c, "התראת בדיקה" + (err == null ? " – נשלחה" : " – לא הוצגה: " + err));
     }
 
     static boolean alertsAllowed(Context c) {
