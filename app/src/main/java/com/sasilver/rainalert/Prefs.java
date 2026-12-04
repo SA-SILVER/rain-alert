@@ -56,6 +56,18 @@ final class Prefs {
     static String info(Context c) { return sp(c).getString("info", "{}"); }
     static void setInfo(Context c, String v) { sp(c).edit().putString("info", v).apply(); }
 
+    static int alertGen(Context c) { return sp(c).getInt("alertGen", 0); }
+
+    /** Back to defaults: sensitivity, "under a roof", sleep hours, saved places and the alert sound. */
+    static void resetDefaults(Context c) {
+        sp(c).edit()
+                .remove("threshold").remove("roofMode").remove("roofUntil")
+                .remove("sleepOn").remove("sleepFrom").remove("sleepTo")
+                .remove("places").remove("lastRoof")
+                .putInt("alertGen", alertGen(c) + 1)
+                .apply();
+    }
+
     static long lastCheckAt(Context c) { return sp(c).getLong("lastCheckAt", 0); }
     static String lastStatus(Context c) { return sp(c).getString("lastStatus", ""); }
     static String lastDetail(Context c) { return sp(c).getString("lastDetail", ""); }

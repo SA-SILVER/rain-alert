@@ -10,7 +10,16 @@ import android.content.Intent;
 final class Notifier {
     private Notifier() {}
 
-    static final String CH_ALERT = "rain_alerts_drops";
+    private static final String CH_ALERT_BASE = "rain_alerts_drops";
+
+    /**
+     * The alert channel id. Android remembers a channel's sound even after it is deleted,
+     * so "reset to defaults" moves to a new id (generation) to bring back the original sound.
+     */
+    static String alertChannel(Context c) {
+        int g = Prefs.alertGen(c);
+        return g == 0 ? CH_ALERT_BASE : CH_ALERT_BASE + "_" + g;
+    }
     static final String CH_SERVICE = "rain_service_min";
     static final String CH_QUIET = "rain_alerts_quiet";
     static final int ID_SERVICE = 1;
@@ -20,7 +29,11 @@ final class Notifier {
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         try { nm.deleteNotificationChannel("rain_alerts"); } catch (Exception ignored) {} // old channel, default sound
-        NotificationChannel a = new NotificationChannel(CH_ALERT, "התראות גשם", NotificationManager.IMPORTANCE_HIGH);
+        int gen = Prefs.alertGen(c);
+        for (int g = 0; g < gen; g++) {
+            try { nm.deleteNotificationChannel(g == 0 ? CH_ALERT_BASE : CH_ALERT_BASE + "_" + g); } catch (Exception ignored) {}
+        }
+        NotificationChannel a = new NotificationChannel(alertChannel(c), "התראות גשם", NotificationManager.IMPORTANCE_HIGH);
         a.setDescription("התראה כשגשם עומד להתחיל במקום שבו אתה נמצא");
         a.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.rain_drops),
                 new android.media.AudioAttributes.Builder()
@@ -60,7 +73,7 @@ final class Notifier {
     }
 
     static void rainAlert(Context c, String title, String detail, boolean quiet) {
-        Notification.Builder b = new Notification.Builder(c, quiet ? CH_QUIET : CH_ALERT)
+        Notification.Builder b = new Notification.Builder(c, quiet ? CH_QUIET : alertChannel(c))
                 .setSmallIcon(R.drawable.ic_stat_rain)
                 .setContentTitle("☔ " + title)
                 .setContentText(detail)
@@ -80,7 +93,7 @@ final class Notifier {
 
     static void needsRestart(Context c) {
         channels(c);
-        Notification n = new Notification.Builder(c, CH_ALERT)
+        Notification n = new Notification.Builder(c, alertChannel(c))
                 .setSmallIcon(R.drawable.ic_stat_rain)
                 .setContentTitle("התראות הגשם הופסקו")
                 .setContentText("הקש כדי להפעיל אותן מחדש")

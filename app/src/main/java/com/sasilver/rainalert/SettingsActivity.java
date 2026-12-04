@@ -81,7 +81,7 @@ public class SettingsActivity extends Activity {
             try {
                 startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_ALERT));
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.alertChannel(this)));
             } catch (Exception e) {
                 open("package:" + getPackageName(), Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             }
@@ -133,6 +133,13 @@ public class SettingsActivity extends Activity {
             }
         });
         col.addView(row("הודעת רקע", "אנדרואיד מציג הודעה שקטה כל עוד הבדיקה פועלת. אפשר לכבות אותה, וההתראות על גשם ימשיכו להגיע.", hide));
+
+        // reset
+        section("שחזור");
+        col.addView(note("החזרת כל ההגדרות למצב ההתחלתי: רגישות, קורת גג, שעות שינה, מקומות שמורים וצליל ההתראה."));
+        android.widget.Button reset = Ui.button(this, "שחזור הגדרות ברירת מחדל", false);
+        reset.setOnClickListener(v -> confirmReset());
+        col.addView(reset);
 
         // privacy
         section("פרטיות");
@@ -343,6 +350,26 @@ public class SettingsActivity extends Activity {
                 .setMessage("במסך הבא בחר \"אפשר כל הזמן\".\n\nכך הבדיקה חוזרת לבד אחרי הפעלה מחדש של הטלפון ואחרי עדכון. המיקום עדיין לא יוצא מהטלפון.")
                 .setPositiveButton("המשך", (d, w) -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQ_BG))
                 .setNegativeButton("לא עכשיו", null)
+                .show();
+    }
+
+    private void confirmReset() {
+        new AlertDialog.Builder(this)
+                .setTitle("לשחזר את הגדרות ברירת המחדל?")
+                .setMessage("יחזרו להתחלה:\n"
+                        + "• רגישות: גשם קל\n"
+                        + "• קורת גג: התראה שקטה, ובלי סימון \"אני בפנים\"\n"
+                        + "• שעות שינה: כבויות (23:00–07:00)\n"
+                        + "• המקומות השמורים יימחקו\n"
+                        + "• צליל ההתראה: טיפות הגשם המקוריות\n\n"
+                        + "לא ישתנו: ההתראות נשארות פועלות או כבויות כמו עכשיו, וההרשאות בטלפון (מיקום, סוללה) נשארות כמו שהן.")
+                .setPositiveButton("שחזור", (d, w) -> {
+                    Prefs.resetDefaults(this);
+                    Notifier.channels(this);
+                    render();
+                    Toast.makeText(this, "ההגדרות חזרו לברירת המחדל", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("ביטול", null)
                 .show();
     }
 
