@@ -18,14 +18,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Dark street-map tiles (CARTO "Dark Matter", data © OpenStreetMap contributors).
+ * Street-map tiles from OpenStreetMap (tile.openstreetmap.org), used lightly:
+ * identified by name, kept on the phone, never downloaded in bulk.
  * Tiles are kept on the phone, so an area is downloaded once. Only the tile
  * address (an area of several km) is sent, never the exact location.
  */
 final class MapTiles {
     private MapTiles() {}
 
-    static final String ATTRIBUTION = "© OpenStreetMap  © CARTO";
+    static final String ATTRIBUTION = "© OpenStreetMap contributors";
     private static final int MAX_DISK_TILES = 600;
 
     interface Callback { void onTile(); }
@@ -65,14 +66,14 @@ final class MapTiles {
     }
 
     private static Bitmap load(Context c, int z, int x, int y, String k) {
-        File dir = new File(c.getFilesDir(), "tiles");
+        File dir = new File(c.getFilesDir(), "osm_tiles");
         File f = new File(dir, k + ".png");
         try {
             if (f.exists()) {
                 Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
                 if (b != null) return b;
             }
-            String url = "https://basemaps.cartocdn.com/dark_all/" + z + "/" + x + "/" + y + "@2x.png";
+            String url = "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png";
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setConnectTimeout(10000);
             h.setReadTimeout(15000);
@@ -98,6 +99,14 @@ final class MapTiles {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Removes tiles kept from the earlier map source. */
+    static void cleanupOld(Context c) {
+        File old = new File(c.getFilesDir(), "tiles");
+        File[] fs = old.listFiles();
+        if (fs != null) for (File f : fs) f.delete();
+        old.delete();
     }
 
     /** Keeps the tile folder small: removes the oldest tiles beyond the limit. */

@@ -48,6 +48,7 @@ final class RadarView extends View {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final Paint mapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final float dp;
     private final boolean reduceMotion;
     private final GestureDetector taps;
@@ -67,6 +68,7 @@ final class RadarView extends View {
         setClickable(true);
         setFocusable(true);
         setContentDescription("מפת מכ״ם סביבך");
+        setDarkMap(true);
         taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
@@ -86,6 +88,24 @@ final class RadarView extends View {
                 setRadiusKm(r);
             }
         });
+    }
+
+    /** Dark theme: show the light street map in dark colours (invert, keep hues, dim). */
+    void setDarkMap(boolean dark) {
+        if (!dark) { mapPaint.setColorFilter(null); invalidate(); return; }
+        android.graphics.ColorMatrix inv = new android.graphics.ColorMatrix(new float[]{
+                -1, 0, 0, 0, 255,  0, -1, 0, 0, 255,  0, 0, -1, 0, 255,  0, 0, 0, 1, 0});
+        android.graphics.ColorMatrix hue = new android.graphics.ColorMatrix(new float[]{
+                -0.574f, 1.430f, 0.144f, 0, 0,
+                 0.426f, 0.430f, 0.144f, 0, 0,
+                 0.426f, 1.430f, -0.856f, 0, 0,
+                 0, 0, 0, 1, 0});
+        android.graphics.ColorMatrix dim = new android.graphics.ColorMatrix();
+        dim.setScale(0.78f, 0.82f, 0.86f, 1f);
+        inv.postConcat(hue);
+        inv.postConcat(dim);
+        mapPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(inv));
+        invalidate();
     }
 
     void setListener(Listener l) { listener = l; }
@@ -114,7 +134,8 @@ final class RadarView extends View {
     String shortLabel(int i) {
         if (i < 0 || i >= frames.size()) return "";
         if (i == nowIndex) return "עכשיו";
-        int m = frames.get(i).minutes;
+        int m = frames.get(i).forecast ? frames.get(i).minutes
+                : (int) Math.round((frames.get(i).timeMs - frames.get(nowIndex).timeMs) / 60_000.0);
         return (m > 0 ? "+" : "‎-") + Math.abs(m);
     }
 
@@ -125,7 +146,8 @@ final class RadarView extends View {
         String hm = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(f.timeMs));
         if (f.forecast) return "חיזוי, " + hm;
         if (i == nowIndex) return "עכשיו, " + hm;
-        return "לפני " + Math.abs(f.minutes) + " דק׳, " + hm;
+        int ago = (int) Math.round((frames.get(nowIndex).timeMs - f.timeMs) / 60_000.0);
+        return "לפני " + ago + " דק׳, " + hm;
     }
 
     void setIndex(int i) {
@@ -392,8 +414,8 @@ final class RadarView extends View {
     private void drawMap(Canvas cv, float w, float hgt, float cx, float cy, float k) {
         double lat = data.lat, lon = data.lon;
         double s0 = k * Geo.kmPerPixel(lat, 0);                 // view px per world px at zoom 0
-        int z = (int) Math.round(Math.log(s0 / dp) / Math.log(2));
-        z = Math.max(5, Math.min(14, z));
+        int z = (int) Math.round(Math.log(s0 / (dp * 0.8)) / Math.log(2));
+        z = Math.max(5, Math.min(16, z));
         double s = k * Geo.kmPerPixel(lat, z);                  // view px per world px at zoom z
         double ux = Geo.pixelX(lon, z), uy = Geo.pixelY(lat, z);
         double halfW = (w / 2f) / zoom / s + 256, halfH = (hgt / 2f) / zoom / s + 256;
@@ -405,7 +427,7 @@ final class RadarView extends View {
                 Bitmap t = MapTiles.get(getContext(), z, tx, ty, this::postInvalidate);
                 float left = (float) (cx + (tx * 256 - ux) * s), top = (float) (cy + (ty * 256 - uy) * s);
                 float size = (float) (256 * s);
-                if (t != null) cv.drawBitmap(t, null, new RectF(left, top, left + size + 0.5f, top + size + 0.5f), bp);
+                if (t != null) cv.drawBitmap(t, null, new RectF(left, top, left + size + 0.5f, top + size + 0.5f), mapPaint);
                 else missing = true;
             }
         }

@@ -174,7 +174,7 @@ public class SettingsActivity extends Activity {
         section("פרטיות");
         col.addView(note("המיקום שלך לא יוצא מהטלפון. האפליקציה מורידה תמונות מכ״ם של אזור רחב ומחשבת הכול בטלפון. "
                 + "מקומות קבועים ושעות שינה נשמרים רק בטלפון. אין חשבון, פרסומות או איסוף נתונים. "
-                + "החיבורים לאינטרנט: שירות המכ״ם RainViewer, מפת הרחובות של CARTO (מבוססת OpenStreetMap, נשמרת בטלפון אחרי ההורדה הראשונה) ובדיקת עדכונים בגיטהאב. אף אחד מהם לא מקבל את המיקום המדויק."));
+                + "החיבורים לאינטרנט: שירות המכ״ם RainViewer, מפת הרחובות של OpenStreetMap (נשמרת בטלפון אחרי ההורדה הראשונה) ובדיקת עדכונים בגיטהאב. אף אחד מהם לא מקבל את המיקום המדויק."));
         TextView credit = Ui.text(this, "נתוני מכ״ם: RainViewer", 14, Ui.medium, Ui.YELLOW);
         credit.setPadding(0, px(6), 0, px(6));
         credit.setOnClickListener(v -> open("https://www.rainviewer.com/"));

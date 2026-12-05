@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Ui.init(this);
         Notifier.channels(this);
+        new Thread(() -> MapTiles.cleanupOld(getApplicationContext())).start();
 
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(0x33000000);

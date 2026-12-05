@@ -78,7 +78,7 @@ final class RadarPanel extends LinearLayout {
             slp.setMarginEnd(px(5));
             bottom.addView(sw, slp);
             TextView t = Ui.text(c, RainShapes.NAMES[i], 12.5f, Ui.regular, Ui.SOFT);
-            t.setPadding(0, 0, px(12), 0);
+            t.setPaddingRelative(0, 0, px(14), 0);
             bottom.addView(t);
         }
         bottom.addView(new View(c), new LayoutParams(0, 1, 1));
