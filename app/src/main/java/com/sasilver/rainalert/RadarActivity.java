@@ -10,14 +10,14 @@ import android.widget.LinearLayout;
 
 /** The radar in full screen, with pinch to zoom. */
 public class RadarActivity extends Activity {
-    private static final int BG = 0xFF12232B;
     private RadarPanel panel;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.init(this);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        Ui.apply(this);
+        final int BG = Ui.BG;
+        Ui.bars(this, BG, false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);

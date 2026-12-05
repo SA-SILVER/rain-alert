@@ -53,6 +53,15 @@ final class SkyView extends View {
 
     /** Top / middle / bottom colours for each mood. */
     static int[] colors(Mood m) {
+        if (!Ui.dark) {
+            switch (m) {
+                case RAIN_NOW:  return new int[]{0xFFA7B9C6, 0xFFC2D1DC, 0xFFDDE6ED};
+                case RAIN_SOON: return new int[]{0xFFB9CCDA, 0xFFD0DEE8, 0xFFE6EEF4};
+                case DRY_DAY:   return new int[]{0xFF9CCBEF, 0xFFC6E2F6, 0xFFEEF6FC};
+                case DRY_NIGHT: return new int[]{0xFFB8C6E2, 0xFFD3DDEE, 0xFFEDF1F8};
+                default:        return new int[]{0xFFCBD7E1, 0xFFDDE6ED, 0xFFF0F4F8};
+            }
+        }
         switch (m) {
             case RAIN_NOW:  return new int[]{0xFF0F1F27, 0xFF1D3940, 0xFF2F5B58};
             case RAIN_SOON: return new int[]{0xFF14262F, 0xFF24434B, 0xFF3B6F6E};
@@ -98,7 +107,7 @@ final class SkyView extends View {
                     new int[]{0x88FFF4C2, 0x33FFE9A0, 0x00FFE9A0}, new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
             c.drawCircle(w * 0.18f, h * 0.12f, w * 0.55f, p);
             p.setShader(null);
-        } else if (mood == Mood.DRY_NIGHT) {
+        } else if (mood == Mood.DRY_NIGHT && Ui.dark) {
             float t = now / 1e9f;
             p.setColor(Color.WHITE);
             for (int i = 0; i < sx.length; i++) {
@@ -111,7 +120,7 @@ final class SkyView extends View {
 
         // soft clouds
         int cloudAlpha = mood == Mood.RAIN_NOW ? 0x40 : mood == Mood.RAIN_SOON ? 0x33 : mood == Mood.DRY_DAY ? 0x10 : 0x12;
-        int cloudRgb = (mood == Mood.RAIN_NOW || mood == Mood.RAIN_SOON) ? 0x9AB0BC : 0xFFFFFF;
+        int cloudRgb = !Ui.dark ? 0xFFFFFF : (mood == Mood.RAIN_NOW || mood == Mood.RAIN_SOON) ? 0x9AB0BC : 0xFFFFFF;
         float[][] blobs = {{0.15f, 0.06f, 0.45f}, {0.55f, 0.02f, 0.5f}, {0.9f, 0.09f, 0.42f}, {0.35f, 0.16f, 0.38f}, {0.75f, 0.2f, 0.33f}};
         for (float[] b : blobs) {
             float r = b[2] * w;
@@ -123,7 +132,7 @@ final class SkyView extends View {
 
         // rain
         if (dx != null && dx.length > 0) {
-            p.setColor(0x66DDEEFF);
+            p.setColor(Ui.dark ? 0x66DDEEFF : 0x664F7A96);
             p.setStrokeWidth(1.3f * dp);
             p.setStrokeCap(Paint.Cap.ROUND);
             float slant = 0.18f;

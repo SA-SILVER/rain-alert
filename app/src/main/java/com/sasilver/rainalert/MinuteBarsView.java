@@ -66,7 +66,7 @@ final class MinuteBarsView extends View {
         for (int i = 0; i < LEVELS.length; i++) {
             float y = base - hgt * level(LEVELS[i]);
             p.setStyle(Paint.Style.STROKE);
-            p.setColor(0x26FFFFFF);
+            p.setColor(Ui.LINE);
             p.setPathEffect(new DashPathEffect(new float[]{3 * dp, 4 * dp}, 0));
             c.drawLine(left, y, right, y, p);
             p.setPathEffect(null);
@@ -77,7 +77,7 @@ final class MinuteBarsView extends View {
             c.drawText(NAMES[i], 0, y + 4 * dp, p);
         }
         // baseline
-        p.setColor(0x59FFFFFF);
+        p.setColor(Ui.TRACK);
         c.drawRect(left, base, right, base + 1.2f * dp, p);
 
         // x labels: kept inside the view (now = right edge, +15 = left edge)
@@ -109,7 +109,7 @@ final class MinuteBarsView extends View {
 
         if (!any) {
             p.setTextAlign(Paint.Align.CENTER);
-            p.setColor(Ui.WHITE);
+            p.setColor(Ui.TEXT);
             p.setTextSize(15 * dp);
             c.drawText("לא צפוי גשם ברבע השעה הקרובה", (left + right) / 2, top + hgt / 2, p);
             return;
@@ -131,13 +131,13 @@ final class MinuteBarsView extends View {
         area.lineTo(right, base);
         area.close();
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(0, top, 0, base, 0xB35FB8EC, 0x1A2F86C8, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, top, 0, base, Ui.dark ? 0xB35FB8EC : 0x995BB8F0, 0x1A2F86C8, Shader.TileMode.CLAMP));
         c.drawPath(area, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2.4f * dp);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(0xFFDDF2FC);
+        p.setColor(Ui.dark ? 0xFFDDF2FC : 0xFF1E7FD6);
         c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
 

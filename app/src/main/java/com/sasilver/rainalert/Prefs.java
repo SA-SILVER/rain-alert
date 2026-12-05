@@ -86,6 +86,10 @@ final class Prefs {
 
     static String logJson(Context c) { return sp(c).getString("log", "[]"); }
 
+    /** Colours: 0 = follow the phone, 1 = light, 2 = dark. */
+    static int theme(Context c) { return sp(c).getInt("theme", 0); }
+    static void setTheme(Context c, int v) { sp(c).edit().putInt("theme", v).apply(); }
+
     static int alertGen(Context c) { return sp(c).getInt("alertGen", 0); }
 
     /** Back to defaults: sensitivity, "under a roof", sleep hours, saved places and the alert sound. */

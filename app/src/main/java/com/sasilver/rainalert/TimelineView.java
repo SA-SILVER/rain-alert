@@ -42,7 +42,7 @@ final class TimelineView extends View {
         float ty = 16 * dp;
         p.setStrokeCap(Paint.Cap.ROUND);
         if (n < 2) {
-            p.setColor(0x33FFFFFF);
+            p.setColor(Ui.TRACK);
             p.setStrokeWidth(5 * dp);
             c.drawLine(14 * dp, ty, getWidth() - 14 * dp, ty, p);
             return;
@@ -51,17 +51,17 @@ final class TimelineView extends View {
         // past + now: solid track
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(5 * dp);
-        p.setColor(0x40FFFFFF);
+        p.setColor(Ui.TRACK);
         c.drawLine(xFor(0, n), ty, xFor(now, n), ty, p);
         // forecast: dashed yellow
         if (now < n - 1) {
-            p.setColor(0xB3F4C542);
+            p.setColor(Ui.ACCENT_LINE & 0xB3FFFFFF);
             p.setPathEffect(new DashPathEffect(new float[]{6 * dp, 5 * dp}, 0));
             c.drawLine(xFor(now, n), ty, xFor(n - 1, n), ty, p);
             p.setPathEffect(null);
         }
         // progress up to the chosen frame
-        p.setColor(radar.isForecast(idx) ? 0xFFF4C542 : 0xFFFFFFFF);
+        p.setColor(radar.isForecast(idx) ? Ui.ACCENT_LINE : Ui.KNOB);
         c.drawLine(xFor(0, n), ty, xFor(Math.min(idx, now), n), ty, p);
         // ticks, labels
         p.setStyle(Paint.Style.FILL);
@@ -70,9 +70,9 @@ final class TimelineView extends View {
         for (int i = 0; i < n; i++) {
             float x = xFor(i, n);
             boolean fc = radar.isForecast(i);
-            p.setColor(fc ? 0xFFF4C542 : 0xCCFFFFFF);
+            p.setColor(fc ? Ui.ACCENT_LINE : Ui.SOFT);
             c.drawCircle(x, ty, 2.6f * dp, p);
-            p.setColor(i == idx ? 0xFFFFFFFF : (fc ? 0xD9F4C542 : 0xA6FFFFFF));
+            p.setColor(i == idx ? Ui.TEXT : (fc ? Ui.ACCENT_TEXT : Ui.FAINT));
             p.setTypeface(i == idx ? Ui.medium : Ui.regular);
             p.setTextAlign(i == 0 ? Paint.Align.RIGHT : i == n - 1 ? Paint.Align.LEFT : Paint.Align.CENTER);
             float lx = i == 0 ? getWidth() - 2 * dp : i == n - 1 ? 2 * dp : x;
@@ -80,9 +80,9 @@ final class TimelineView extends View {
         }
         // knob
         float kx = xFor(idx, n);
-        p.setColor(0x40FFFFFF);
+        p.setColor(Ui.TRACK);
         c.drawCircle(kx, ty, 13 * dp, p);
-        p.setColor(radar.isForecast(idx) ? 0xFFF4C542 : 0xFFFFFFFF);
+        p.setColor(radar.isForecast(idx) ? Ui.ACCENT_LINE : Ui.KNOB);
         c.drawCircle(kx, ty, 8 * dp, p);
     }
 

@@ -36,11 +36,10 @@ public class SettingsActivity extends Activity {
     static final String EXTRA_ENABLE = "enable";
     static final String EXTRA_BG_LOCATION = "bg_location";
     private static final int REQ_PERMS = 10, REQ_BG = 11;
-    private static final int BG = 0xFF12232B;
 
     private LinearLayout col, placesList, logList;
     private Switch alertsSwitch, sleepSwitch;
-    private TextView[] sens = new TextView[3], modes = new TextView[2], reminds = new TextView[4];
+    private TextView[] sens = new TextView[3], modes = new TextView[2], reminds = new TextView[4], themes = new TextView[3];
     private TextView sleepTimes, batteryState, bgState, verT, bgStatus;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean binding;
@@ -48,8 +47,9 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.init(this);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        Ui.apply(this);
+        final int BG = Ui.BG;
+        Ui.bars(this, BG, false);
 
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(BG);
@@ -67,10 +67,19 @@ public class SettingsActivity extends Activity {
         ImageView back = Ui.iconButton(this, R.drawable.ic_back, "חזרה");
         back.setOnClickListener(v -> finish());
         head.addView(back, new LinearLayout.LayoutParams(px(48), px(48)));
-        TextView title = Ui.text(this, "הגדרות", 30, Ui.light, Ui.WHITE);
+        TextView title = Ui.text(this, "הגדרות", 30, Ui.light, Ui.TEXT);
         title.setPadding(px(8), 0, 0, 0);
         head.addView(title);
         col.addView(head);
+
+        // colours
+        section("תצוגה");
+        col.addView(label("צבעים"));
+        col.addView(segmented(new String[]{"לפי הטלפון", "בהיר", "כהה"}, themes, i -> {
+            if (Prefs.theme(this) == i) return;
+            Prefs.setTheme(this, i);
+            recreate();
+        }));
 
         // alerts
         section("התראות");
@@ -175,7 +184,7 @@ public class SettingsActivity extends Activity {
         col.addView(note("המיקום שלך לא יוצא מהטלפון. האפליקציה מורידה תמונות מכ״ם של אזור רחב ומחשבת הכול בטלפון. "
                 + "מקומות קבועים ושעות שינה נשמרים רק בטלפון. אין חשבון, פרסומות או איסוף נתונים. "
                 + "החיבורים לאינטרנט: שירות המכ״ם RainViewer, מפת הרחובות של OpenStreetMap (נשמרת בטלפון אחרי ההורדה הראשונה) ובדיקת עדכונים בגיטהאב. אף אחד מהם לא מקבל את המיקום המדויק."));
-        TextView credit = Ui.text(this, "נתוני מכ״ם: RainViewer", 14, Ui.medium, Ui.YELLOW);
+        TextView credit = Ui.text(this, "נתוני מכ״ם: RainViewer", 14, Ui.medium, Ui.ACCENT_TEXT);
         credit.setPadding(0, px(6), 0, px(6));
         credit.setOnClickListener(v -> open("https://www.rainviewer.com/"));
         col.addView(credit);
@@ -209,6 +218,7 @@ public class SettingsActivity extends Activity {
         int th = Prefs.threshold(this);
         selectSeg(sens, th == 10 ? 0 : th == 30 ? 2 : 1);
         selectSeg(modes, Prefs.roofMode(this) == 1 ? 0 : 1);
+        selectSeg(themes, Prefs.theme(this));
         int rm = Prefs.remindMin(this);
         selectSeg(reminds, rm == 0 ? 0 : rm == 15 ? 1 : rm == 30 ? 2 : 3);
         sleepTimes.setText(Roof.hhmm(Prefs.sleepFrom(this)) + " – " + Roof.hhmm(Prefs.sleepTo(this)));
@@ -233,7 +243,7 @@ public class SettingsActivity extends Activity {
             if (a.length() == 0) placesList.addView(note("עוד לא נשמרו מקומות. כשאתה בבית, לחץ על \"שמירת המיקום הנוכחי\"."));
             for (int i = 0; i < a.length(); i++) {
                 final int idx = i;
-                TextView del = Ui.text(this, "הסרה", 14, Ui.medium, 0xFFFFC9C2);
+                TextView del = Ui.text(this, "הסרה", 14, Ui.medium, Ui.DANGER_TEXT);
                 del.setPadding(px(12), px(10), px(12), px(10));
                 del.setOnClickListener(v -> deletePlace(idx));
                 placesList.addView(row(a.getJSONObject(i).getString("n"), null, del));
@@ -259,13 +269,13 @@ public class SettingsActivity extends Activity {
     private int px(float dp) { return Ui.px(this, dp); }
 
     private void section(String s) {
-        TextView t = Ui.text(this, s, 15, Ui.medium, Ui.YELLOW);
+        TextView t = Ui.text(this, s, 15, Ui.medium, Ui.ACCENT_TEXT);
         t.setPadding(0, px(26), 0, px(4));
         col.addView(t);
     }
 
     private TextView label(String s) {
-        TextView t = Ui.text(this, s, 16, Ui.regular, Ui.WHITE);
+        TextView t = Ui.text(this, s, 16, Ui.regular, Ui.TEXT);
         t.setPadding(0, px(12), 0, px(2));
         return t;
     }
@@ -283,7 +293,7 @@ public class SettingsActivity extends Activity {
         r.setPadding(0, px(10), 0, px(10));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.text(this, title, 16.5f, Ui.regular, Ui.WHITE));
+        texts.addView(Ui.text(this, title, 16.5f, Ui.regular, Ui.TEXT));
         if (sub != null) texts.addView(Ui.text(this, sub, 13.5f, Ui.regular, Ui.FAINT));
         r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (right != null) r.addView(right);
@@ -294,7 +304,7 @@ public class SettingsActivity extends Activity {
         Switch s = new Switch(this);
         int[][] st = {{android.R.attr.state_checked}, {}};
         s.setThumbTintList(new ColorStateList(st, new int[]{Ui.YELLOW, 0xFFE0E6E8}));
-        s.setTrackTintList(new ColorStateList(st, new int[]{0x99F4C542, 0x55FFFFFF}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{0x99F4C542, Ui.TRACK}));
         return s;
     }
 
@@ -303,10 +313,10 @@ public class SettingsActivity extends Activity {
     private LinearLayout segmented(String[] labels, TextView[] out, Pick pick) {
         LinearLayout l = new LinearLayout(this);
         l.setPadding(px(4), px(4), px(4), px(4));
-        l.setBackground(Ui.round(0x1AFFFFFF, px(24)));
+        l.setBackground(Ui.round(Ui.CHIP, px(24)));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
-            TextView t = Ui.text(this, labels[i], 14.5f, Ui.regular, Ui.WHITE);
+            TextView t = Ui.text(this, labels[i], 14.5f, Ui.regular, Ui.TEXT);
             t.setGravity(Gravity.CENTER);
             t.setClickable(true);
             t.setFocusable(true);
@@ -324,7 +334,7 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < ts.length; i++) {
             boolean on = i == sel;
             ts[i].setBackground(on ? Ui.round(Ui.YELLOW, px(21)) : null);
-            ts[i].setTextColor(on ? Ui.INK : Ui.WHITE);
+            ts[i].setTextColor(on ? Ui.INK : Ui.TEXT);
             ts[i].setTypeface(on ? Ui.medium : Ui.regular);
             ts[i].setSelected(on);
         }

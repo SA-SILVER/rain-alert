@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     private MinuteBarsView bars;
     private RadarPanel radarPanel;
     private TextView[] tileValue = new TextView[4], tileSub = new TextView[4];
-    private boolean checking;
+    private boolean checking, builtDark;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private final Runnable refresher = new Runnable() {
@@ -67,13 +67,11 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.init(this);
+        Ui.apply(this);
+        builtDark = Ui.dark;
         Notifier.channels(this);
         new Thread(() -> MapTiles.cleanupOld(getApplicationContext())).start();
-
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(0x33000000);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        Ui.bars(this, Color.TRANSPARENT, true);
 
         FrameLayout root = new FrameLayout(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -105,8 +103,8 @@ public class MainActivity extends Activity {
     private void buildTop() {
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.addView(Ui.icon(this, R.drawable.ic_pin, 20, Ui.WHITE));
-        place = Ui.text(this, "המיקום שלך", 19, Ui.regular, Ui.WHITE);
+        bar.addView(Ui.icon(this, R.drawable.ic_pin, 20, Ui.TEXT));
+        place = Ui.text(this, "המיקום שלך", 19, Ui.regular, Ui.TEXT);
         place.setPadding(px(6), 0, 0, 0);
         bar.addView(place, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         refresh = Ui.iconButton(this, R.drawable.ic_refresh, "רענון");
@@ -119,11 +117,11 @@ public class MainActivity extends Activity {
         bar.addView(gear, glp);
         col.addView(bar);
 
-        hero = Ui.text(this, "", 100, Ui.light, Ui.WHITE);
+        hero = Ui.text(this, "", 100, Ui.light, Ui.TEXT);
         hero.setIncludeFontPadding(false);
         hero.setPadding(0, px(30), 0, px(4));
         col.addView(hero);
-        status = Ui.text(this, "", 22, Ui.regular, Ui.WHITE);
+        status = Ui.text(this, "", 22, Ui.regular, Ui.TEXT);
         col.addView(status);
         detail = Ui.text(this, "", 15, Ui.regular, Ui.SOFT);
         detail.setPadding(0, px(2), 0, 0);
@@ -142,7 +140,7 @@ public class MainActivity extends Activity {
     private void buildCards() {
         // alerts are off
         offCard = Ui.card(this);
-        offCard.addView(Ui.text(this, "ההתראות כבויות", 17, Ui.medium, Ui.WHITE));
+        offCard.addView(Ui.text(this, "ההתראות כבויות", 17, Ui.medium, Ui.TEXT));
         offCard.addView(Ui.text(this, "הפעל אותן כדי לקבל התראה לפני שהגשם מגיע אליך.", 14, Ui.regular, Ui.SOFT));
         android.widget.Button on = Ui.button(this, "הפעלת התראות", true);
         on.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_ENABLE, true)));
@@ -152,7 +150,7 @@ public class MainActivity extends Activity {
         // background check is not working
         warnCard = Ui.card(this);
         warnCard.setBackground(Ui.round(0x33F4C542, px(24)));
-        warnTitle = Ui.text(this, "", 17, Ui.medium, Ui.WHITE);
+        warnTitle = Ui.text(this, "", 17, Ui.medium, Ui.TEXT);
         warnCard.addView(warnTitle);
         warnText = Ui.text(this, "", 14, Ui.regular, Ui.SOFT);
         warnCard.addView(warnText);
@@ -164,8 +162,8 @@ public class MainActivity extends Activity {
         roofCard = Ui.card(this);
         LinearLayout rr = new LinearLayout(this);
         rr.setGravity(Gravity.CENTER_VERTICAL);
-        rr.addView(Ui.icon(this, R.drawable.ic_house, 22, Ui.YELLOW));
-        roofText = Ui.text(this, "", 15, Ui.regular, Ui.WHITE);
+        rr.addView(Ui.icon(this, R.drawable.ic_house, 22, Ui.ACCENT_LINE));
+        roofText = Ui.text(this, "", 15, Ui.regular, Ui.TEXT);
         roofText.setPadding(px(10), 0, px(8), 0);
         rr.addView(roofText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         roofAction = Ui.chip(this, "ביטול");
@@ -204,7 +202,7 @@ public class MainActivity extends Activity {
                 tt.setPadding(px(6), 0, 0, 0);
                 head.addView(tt);
                 t.addView(head);
-                tileValue[i] = Ui.text(this, "—", 22, Ui.regular, Ui.WHITE);
+                tileValue[i] = Ui.text(this, "—", 22, Ui.regular, Ui.TEXT);
                 tileValue[i].setPadding(0, px(8), 0, 0);
                 t.addView(tileValue[i]);
                 tileSub[i] = Ui.text(this, "", 13, Ui.regular, Ui.FAINT);
@@ -231,6 +229,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        Ui.apply(this);
+        if (Ui.dark != builtDark) { recreate(); return; }   // colours changed in settings or on the phone
         // (Re)start the background check from here, while the app is on screen: a service that
         // Android started in the background (after an update or a reboot) may not get the location.
         if (Prefs.enabled(this) && LocationHelper.hasPermission(this)) {

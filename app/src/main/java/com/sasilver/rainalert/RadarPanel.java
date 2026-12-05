@@ -30,11 +30,11 @@ final class RadarPanel extends LinearLayout {
         // header: title + time of the frame shown
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(c, "מכ״ם", fullScreen ? 20 : 15, Ui.medium, fullScreen ? Ui.WHITE : Ui.SOFT);
+        TextView title = Ui.text(c, "מכ״ם", fullScreen ? 20 : 15, Ui.medium, fullScreen ? Ui.TEXT : Ui.SOFT);
         head.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        time = Ui.text(c, "", 13.5f, Ui.medium, Ui.WHITE);
+        time = Ui.text(c, "", 13.5f, Ui.medium, Ui.TEXT);
         time.setPadding(px(12), px(5), px(12), px(5));
-        time.setBackground(Ui.round(0x33FFFFFF, px(14)));
+        time.setBackground(Ui.round(Ui.CHIP_SEL, px(14)));
         head.addView(time);
         head.setPadding(0, 0, 0, px(10));
         addView(head);
@@ -54,9 +54,9 @@ final class RadarPanel extends LinearLayout {
         ctl.setPadding(0, px(12), 0, 0);
         playBtn = new ImageView(c);
         playBtn.setImageResource(R.drawable.ic_play);
-        playBtn.setImageTintList(ColorStateList.valueOf(Ui.INK));
+        playBtn.setImageTintList(ColorStateList.valueOf(Ui.ON_KNOB));
         playBtn.setScaleType(ImageView.ScaleType.CENTER);
-        playBtn.setBackground(Ui.touch(0xFFF5FAF9, px(22)));
+        playBtn.setBackground(Ui.touch(Ui.KNOB, px(22)));
         playBtn.setContentDescription("הפעלה");
         playBtn.setOnClickListener(v -> { if (radar.isPlaying()) radar.pause(); else radar.play(); });
         ctl.addView(playBtn, new LayoutParams(px(44), px(44)));
@@ -85,7 +85,7 @@ final class RadarPanel extends LinearLayout {
         String[] zl = {"10 ק״מ", "20 ק״מ", "45 ק״מ"};
         for (int i = 0; i < 3; i++) {
             final int zi = i;
-            TextView z = Ui.text(c, zl[i], 12.5f, Ui.regular, Ui.WHITE);
+            TextView z = Ui.text(c, zl[i], 12.5f, Ui.regular, Ui.TEXT);
             z.setGravity(Gravity.CENTER);
             z.setPadding(px(8), px(6), px(8), px(6));
             z.setMinHeight(px(44));
@@ -113,8 +113,8 @@ final class RadarPanel extends LinearLayout {
         radar.setListener(new RadarView.Listener() {
             @Override public void onFrame(int index, int count) {
                 time.setText(count == 0 ? "—" : radar.title(index));
-                time.setBackground(Ui.round(radar.isForecast(index) ? 0xE6F4C542 : 0x33FFFFFF, px(14)));
-                time.setTextColor(radar.isForecast(index) ? Ui.INK : Ui.WHITE);
+                time.setBackground(Ui.round(radar.isForecast(index) ? 0xE6F4C542 : Ui.CHIP_SEL, px(14)));
+                time.setTextColor(radar.isForecast(index) ? Ui.INK : Ui.TEXT);
                 playBtn.setImageResource(radar.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play);
                 playBtn.setContentDescription(radar.isPlaying() ? "עצירה" : "הפעלה");
                 timeline.invalidate();
@@ -128,7 +128,7 @@ final class RadarPanel extends LinearLayout {
     private void styleZoom() {
         for (int i = 0; i < zoom.length; i++) {
             boolean on = i == rangeIndex;
-            zoom[i].setBackground(on ? Ui.round(0x40FFFFFF, px(16)) : null);
+            zoom[i].setBackground(on ? Ui.round(Ui.CHIP_SEL, px(16)) : null);
             zoom[i].setTypeface(on ? Ui.medium : Ui.regular);
             zoom[i].setSelected(on);
         }

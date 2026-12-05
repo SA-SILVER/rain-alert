@@ -12,8 +12,10 @@ import com.sasilver.rainalert.core.RadarGrid;
 final class RainShapes {
     private RainShapes() {}
 
-    static final int[] FILL = {0x735BB8F0, 0xBF1E7FD6, 0xE6FFB020};
-    static final int[] EDGE = {0xFF8FD0F7, 0xFF64B3F2, 0xFFFFD27A};
+    private static final int[] FILL_DARK = {0x735BB8F0, 0xBF1E7FD6, 0xE6FFB020};
+    private static final int[] EDGE_DARK = {0xFF8FD0F7, 0xFF64B3F2, 0xFFFFD27A};
+    private static final int[] FILL_LIGHT = {0x665BB8F0, 0xB31E7FD6, 0xD9FFA000};
+    private static final int[] EDGE_LIGHT = {0xFF2E8FE6, 0xFF1565C0, 0xFFC77700};
     static final int[] SOLID = {0xFF5BB8F0, 0xFF1E7FD6, 0xFFFFB020};   // for the legend
     static final String[] NAMES = {"קל", "בינוני", "חזק"};
 
@@ -51,6 +53,7 @@ final class RainShapes {
                 level[oy * n + ox] = (byte) (val >= lv[2] ? 3 : val >= lv[1] ? 2 : val >= lv[0] ? 1 : 0);
             }
         }
+        int[] FILL = Ui.dark ? FILL_DARK : FILL_LIGHT, EDGE = Ui.dark ? EDGE_DARK : EDGE_LIGHT;
         int[] px = new int[n * n];
         for (int y = 0; y < n; y++) {
             for (int x = 0; x < n; x++) {

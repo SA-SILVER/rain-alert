@@ -68,7 +68,7 @@ final class RadarView extends View {
         setClickable(true);
         setFocusable(true);
         setContentDescription("מפת מכ״ם סביבך");
-        setDarkMap(true);
+        setDarkMap(Ui.dark);
         taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
@@ -90,21 +90,24 @@ final class RadarView extends View {
         });
     }
 
-    /** Dark theme: show the light street map in dark colours (invert, keep hues, dim). */
+    /**
+     * Dark theme: turn the light street map into a dark one while keeping the streets visible.
+     * Brightness is stretched so roads (white) stay lighter than land and their grey outlines
+     * turn dark, with a slight blue tint.
+     */
     void setDarkMap(boolean dark) {
         if (!dark) { mapPaint.setColorFilter(null); invalidate(); return; }
-        android.graphics.ColorMatrix inv = new android.graphics.ColorMatrix(new float[]{
-                -1, 0, 0, 0, 255,  0, -1, 0, 0, 255,  0, 0, -1, 0, 255,  0, 0, 0, 1, 0});
-        android.graphics.ColorMatrix hue = new android.graphics.ColorMatrix(new float[]{
-                -0.574f, 1.430f, 0.144f, 0, 0,
-                 0.426f, 0.430f, 0.144f, 0, 0,
-                 0.426f, 1.430f, -0.856f, 0, 0,
-                 0, 0, 0, 1, 0});
-        android.graphics.ColorMatrix dim = new android.graphics.ColorMatrix();
-        dim.setScale(0.78f, 0.82f, 0.86f, 1f);
-        inv.postConcat(hue);
-        inv.postConcat(dim);
-        mapPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(inv));
+        float[] g = {1.45f, 1.55f, 1.75f};      // contrast per channel (R, G, B)
+        float[] base = {16, 22, 30};            // darkest colour
+        float[] m = new float[20];
+        for (int ch = 0; ch < 3; ch++) {
+            m[ch * 5] = g[ch] * 0.299f;
+            m[ch * 5 + 1] = g[ch] * 0.587f;
+            m[ch * 5 + 2] = g[ch] * 0.114f;
+            m[ch * 5 + 4] = -g[ch] * 204f + base[ch];   // 204 = 80% brightness becomes the dark base
+        }
+        m[18] = 1;
+        mapPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(m)));
         invalidate();
     }
 
@@ -283,7 +286,7 @@ final class RadarView extends View {
         cv.save();
         cv.clipPath(clip);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF1F2A31);
+        p.setColor(Ui.dark ? 0xFF1A242B : 0xFFF2EFE9);
         cv.drawRect(0, 0, w, hgt, p);
 
         if (data == null) {
@@ -316,7 +319,7 @@ final class RadarView extends View {
             float reach = (float) (r.speedKmh / 4.0 * k);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(1.6f * dp);
-            p.setColor(0xD9FFFFFF);
+            p.setColor(Ui.dark ? 0xD9FFFFFF : 0xB314262F);
             p.setPathEffect(new DashPathEffect(new float[]{6 * dp, 5 * dp}, 0));
             cv.drawCircle(cx, cy, reach, p);
             p.setPathEffect(null);
@@ -335,7 +338,7 @@ final class RadarView extends View {
                     p.setStrokeCap(Paint.Cap.ROUND);
                     p.setStrokeJoin(Paint.Join.ROUND);
                     p.setStrokeWidth(3.2f * dp);
-                    p.setColor(0xFFFFFFFF);
+                    p.setColor(Ui.dark ? 0xFFFFFFFF : Ui.INK);
                     cv.drawLine(sx, sy, ex, ey, p);
                     double ang = Math.atan2(ey - sy, ex - sx);
                     float hs = 10 * dp;
@@ -369,14 +372,14 @@ final class RadarView extends View {
         n.lineTo(nx + 5.5f * dp, ny + 12 * dp);
         n.lineTo(nx - 5.5f * dp, ny + 12 * dp);
         n.close();
-        p.setColor(0xD9FFFFFF);
+        p.setColor(Ui.dark ? 0xD9FFFFFF : 0xCC14262F);
         cv.drawPath(n, p);
         p.setTypeface(Ui.regular);
         p.setTextSize(10.5f * dp);
         p.setTextAlign(Paint.Align.CENTER);
         cv.drawText("צפון", nx, ny + 25 * dp, p);
         p.setTextSize(9.5f * dp);
-        p.setColor(0x99FFFFFF);
+        p.setColor(Ui.dark ? 0x99FFFFFF : 0x9914262F);
         p.setTextAlign(Paint.Align.LEFT);
         cv.drawText(MapTiles.ATTRIBUTION, 10 * dp, hgt - 8 * dp, p);
         cv.restore();
@@ -446,7 +449,7 @@ final class RadarView extends View {
         }
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.2f * dp);
-        p.setColor(0x66FFFFFF);
+        p.setColor(Ui.dark ? 0x66FFFFFF : 0x6614262F);
         cv.drawPath(coast, p);
         p.setStyle(Paint.Style.FILL);
     }
