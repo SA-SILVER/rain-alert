@@ -10,39 +10,51 @@ import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 
 import com.sasilver.rainalert.core.Geo;
 import com.sasilver.rainalert.core.Nowcast;
-import com.sasilver.rainalert.core.RadarColors;
 import com.sasilver.rainalert.core.RadarGrid;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Animated radar map: muted dark basemap (sea, coast, towns), rain in a single-hue
- * ramp (brighter = heavier), a loop from 20 minutes ago to a 15-minute forecast,
- * and a dashed "15 minutes" reach circle around the user. Tap to pause / play.
+ * Radar on a real street map: rain as clear areas (light / moderate / heavy) with outlines,
+ * the user's position as a blue dot, an arrow showing where the rain moves, a dashed
+ * "15 minutes" circle, and frames from 20 minutes ago to a 15-minute forecast.
  */
 final class RadarView extends View {
-    private double radiusKm = 45;
+    interface Listener {
+        void onFrame(int index, int count);
+        void onTap();
+    }
+
+    private double radiusKm = 20;
+    private boolean square = true, pinch = false;
     private RainChecker.Outcome data;
     private final List<Frame> frames = new ArrayList<>();
     private int index, nowIndex;
     private boolean playing;
+    private float zoom = 1f;                       // live pinch scale, applied until rebuild
+    private Listener listener;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final float dp;
     private final boolean reduceMotion;
+    private final GestureDetector taps;
+    private final ScaleGestureDetector scaler;
 
-    /** One step of the loop: a bitmap centred on the user, plus an offset (forecast frames). */
     private static final class Frame {
-        Bitmap bmp; double cropKm; double shiftEastKm, shiftSouthKm; int minutes; boolean forecast;
+        Bitmap bmp; double cropKm, shiftEastKm, shiftSouthKm; long timeMs; int minutes; boolean forecast;
     }
 
     RadarView(Context c) {
@@ -55,7 +67,30 @@ final class RadarView extends View {
         setClickable(true);
         setFocusable(true);
         setContentDescription("מפת מכ״ם סביבך");
+        taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                if (listener != null) listener.onTap();
+                return true;
+            }
+        });
+        scaler = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                zoom = Math.max(0.3f, Math.min(4f, zoom * d.getScaleFactor()));
+                invalidate();
+                return true;
+            }
+            @Override public void onScaleEnd(ScaleGestureDetector d) {
+                double r = Math.max(6, Math.min(120, radiusKm / zoom));
+                zoom = 1f;
+                setRadiusKm(r);
+            }
+        });
     }
+
+    void setListener(Listener l) { listener = l; }
+    void setSquare(boolean s) { square = s; requestLayout(); }
+    void setPinchEnabled(boolean on) { pinch = on; }
 
     void setRadiusKm(double km) {
         radiusKm = km;
@@ -70,164 +105,164 @@ final class RadarView extends View {
         build();
     }
 
-    // ---- frames ------------------------------------------------------------------------
+    int frameCount() { return frames.size(); }
+    int index() { return index; }
+    int nowIndex() { return nowIndex; }
+    boolean isForecast(int i) { return i >= 0 && i < frames.size() && frames.get(i).forecast; }
+
+    /** Short label for the timeline: "-20", "עכשיו", "+5" ... */
+    String shortLabel(int i) {
+        if (i < 0 || i >= frames.size()) return "";
+        if (i == nowIndex) return "עכשיו";
+        int m = frames.get(i).minutes;
+        return (m > 0 ? "+" : "‎-") + Math.abs(m);
+    }
+
+    /** Title above the map: "עכשיו, 12:40" / "לפני 10 דק׳, 12:30" / "חיזוי, 12:55". */
+    String title(int i) {
+        if (i < 0 || i >= frames.size()) return "";
+        Frame f = frames.get(i);
+        String hm = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(f.timeMs));
+        if (f.forecast) return "חיזוי, " + hm;
+        if (i == nowIndex) return "עכשיו, " + hm;
+        return "לפני " + Math.abs(f.minutes) + " דק׳, " + hm;
+    }
+
+    void setIndex(int i) {
+        if (frames.isEmpty()) return;
+        index = Math.max(0, Math.min(frames.size() - 1, i));
+        invalidate();
+        if (listener != null) listener.onFrame(index, frames.size());
+    }
+
+    // ---- frames -----------------------------------------------------------------------
 
     private void build() {
-        for (Frame f : frames) if (f.bmp != null) f.bmp.recycle();
+        for (Frame f : frames) if (f.bmp != null && !f.bmp.isRecycled()) f.bmp.recycle();
         frames.clear();
-        stop();
-        if (data == null) { invalidate(); return; }
+        boolean wasPlaying = playing;
+        playing = false;
+        h.removeCallbacks(tick);
+        if (data == null) { invalidate(); if (listener != null) listener.onFrame(0, 0); return; }
         Nowcast.Result r = data.result;
         boolean drizzle = r != null && r.threshold <= 10;
-        long now = System.currentTimeMillis() / 1000;
+        long nowMs = System.currentTimeMillis();
+        int viewPx = Math.max(getWidth(), Math.round(360 * dp));
+        double margin = 6;
 
-        // past frames (up to 3), each cropped around the user
-        double margin = 8;
         List<RadarGrid> g = data.frames != null ? data.frames : Collections.singletonList(data.latest);
         for (RadarGrid grid : g) {
             Frame f = new Frame();
-            f.cropKm = radiusKm + margin;
-            f.bmp = crop(grid, f.cropKm, drizzle);
-            f.minutes = (int) Math.round((grid.timeSec - now) / 60.0);
+            f.cropKm = radiusKm * 1.5 + margin;
+            f.bmp = RainShapes.render(grid, data.ux, data.uy, data.kmPerPx, f.cropKm, factor(f.cropKm, viewPx), drizzle);
+            f.timeMs = grid.timeSec * 1000L;
+            f.minutes = (int) Math.round((f.timeMs - nowMs) / 60_000.0);
             frames.add(f);
         }
         nowIndex = frames.size() - 1;
-        // forecast: the latest frame moved along the estimated motion
         if (r != null && r.motionKnown && r.speedKmh > 3 && !r.stale) {
-            RadarGrid last = data.latest;
             double age = r.dataAgeMin;
             double travel = r.speedKmh / 60.0 * (age + 15);
-            Bitmap big = crop(last, radiusKm + travel + margin, drizzle);
+            double crop = radiusKm * 1.5 + travel + margin;
+            Bitmap big = RainShapes.render(data.latest, data.ux, data.uy, data.kmPerPx, crop, factor(crop, viewPx), drizzle);
             for (int m : new int[]{5, 10, 15}) {
                 Frame f = new Frame();
                 f.bmp = big;
-                f.cropKm = radiusKm + travel + margin;
+                f.cropKm = crop;
                 double mins = age + m;
                 f.shiftEastKm = r.vx * data.kmPerPx * mins;
                 f.shiftSouthKm = r.vy * data.kmPerPx * mins;
                 f.minutes = m;
+                f.timeMs = nowMs + m * 60_000L;
                 f.forecast = true;
                 frames.add(f);
             }
         }
         index = nowIndex;
-        setContentDescription("מפת מכ״ם. " + (r != null ? RainChecker.statusText(r) : "") + ". הקש כדי להפעיל או לעצור את ההנפשה.");
+        setContentDescription("מפת מכ״ם. " + (r != null ? RainChecker.statusText(r) : ""));
         invalidate();
-        if (!reduceMotion && frames.size() > 1 && isAttachedToWindow()) play();
+        if (listener != null) listener.onFrame(index, frames.size());
+        if (wasPlaying) play();
     }
 
-    /** Crops a square of +-km around the user, maps dBZ to the ramp and softens edges. */
-    private Bitmap crop(RadarGrid g, double km, boolean drizzle) {
-        int r = (int) Math.ceil(km / data.kmPerPx) + 1;
-        int size = 2 * r + 1;
-        int[] px = new int[size * size];
-        int cx = (int) Math.round(data.ux), cy = (int) Math.round(data.uy);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-                px[y * size + x] = RadarColors.rampArgb(g.at(cx - r + x, cy - r + y), drizzle);
-        blur(px, size);
-        blur(px, size);
-        return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888);
+    private int factor(double cropKm, int viewPx) {
+        double gridPx = 2 * cropKm / data.kmPerPx;
+        double shownPx = viewPx * (cropKm / radiusKm);
+        int f = (int) Math.max(2, Math.min(8, Math.round(shownPx / gridPx / 1.6)));
+        return (int) Math.max(1, Math.min(f, 1200 / Math.max(1, gridPx)));   // keep bitmaps reasonable
     }
 
-    /** 3x3 box blur on premultiplied colours, so rain cells get soft edges. */
-    private static void blur(int[] px, int n) {
-        int[] out = new int[px.length];
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-                int a = 0, rr = 0, gg = 0, bb = 0, cnt = 0;
-                for (int dy = -1; dy <= 1; dy++) {
-                    int yy = y + dy;
-                    if (yy < 0 || yy >= n) continue;
-                    for (int dx = -1; dx <= 1; dx++) {
-                        int xx = x + dx;
-                        if (xx < 0 || xx >= n) continue;
-                        int c = px[yy * n + xx];
-                        int ca = c >>> 24;
-                        a += ca;
-                        rr += ((c >> 16) & 0xff) * ca;
-                        gg += ((c >> 8) & 0xff) * ca;
-                        bb += (c & 0xff) * ca;
-                        cnt++;
-                    }
-                }
-                if (a == 0) { out[y * n + x] = 0; continue; }
-                out[y * n + x] = ((a / cnt) << 24) | ((rr / a) << 16) | ((gg / a) << 8) | (bb / a);
-            }
-        }
-        System.arraycopy(out, 0, px, 0, px.length);
-    }
-
-    // ---- animation --------------------------------------------------------------------------
+    // ---- playback -----------------------------------------------------------------------
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!playing || frames.size() < 2) return;
-            index = (index + 1) % frames.size();
-            invalidate();
-            long hold = (index == nowIndex || index == frames.size() - 1) ? 1500 : 650;
+            setIndex((index + 1) % frames.size());
+            long hold = (index == nowIndex || index == frames.size() - 1) ? 1500 : 700;
             h.postDelayed(this, hold);
         }
     };
 
-    private void play() {
-        if (playing) return;
+    void play() {
+        if (playing || frames.size() < 2) return;
         playing = true;
-        h.postDelayed(tick, 1200);
+        h.postDelayed(tick, 500);
+        if (listener != null) listener.onFrame(index, frames.size());
     }
 
-    private void stop() {
+    void pause() {
         playing = false;
         h.removeCallbacks(tick);
+        if (listener != null) listener.onFrame(index, frames.size());
+    }
+
+    boolean isPlaying() { return playing; }
+    boolean autoPlayAllowed() { return !reduceMotion; }
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (pinch) scaler.onTouchEvent(e);
+        if (!scaler.isInProgress()) taps.onTouchEvent(e);
+        return true;
     }
 
     @Override public boolean performClick() {
         super.performClick();
-        if (frames.size() < 2) return true;
-        if (playing) { stop(); index = nowIndex; }
-        else if (reduceMotion) { index = (index + 1) % frames.size(); }
-        else play();
-        invalidate();
+        if (listener != null) listener.onTap();
         return true;
-    }
-
-    @Override public boolean onTouchEvent(MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_UP) performClick();
-        return true;
-    }
-
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (!reduceMotion && frames.size() > 1) play();
     }
 
     @Override protected void onDetachedFromWindow() {
-        stop();
+        playing = false;
+        h.removeCallbacks(tick);
         super.onDetachedFromWindow();
     }
 
     @Override protected void onWindowVisibilityChanged(int v) {
         super.onWindowVisibilityChanged(v);
-        if (v != VISIBLE) stop();
-        else if (!reduceMotion && frames.size() > 1) play();
+        if (v != VISIBLE && playing) pause();
     }
 
-    // ---- drawing -----------------------------------------------------------------------------
+    @Override protected void onSizeChanged(int w, int hh, int ow, int oh) {
+        if (w > 0 && ow == 0 && data != null) build();   // better edge quality once the size is known
+    }
+
+    // ---- drawing ------------------------------------------------------------------------------
 
     @Override protected void onMeasure(int w, int hh) {
         int width = MeasureSpec.getSize(w);
-        setMeasuredDimension(width, width);
+        if (square) setMeasuredDimension(width, width);
+        else setMeasuredDimension(width, MeasureSpec.getSize(hh));
     }
 
     @Override protected void onDraw(Canvas cv) {
-        float w = getWidth(), c = w / 2f, rad = 22 * dp;
+        float w = getWidth(), hgt = getHeight(), cx = w / 2f, cy = hgt / 2f, rad = 22 * dp;
         Path clip = new Path();
-        clip.addRoundRect(new RectF(0, 0, w, w), rad, rad, Path.Direction.CW);
+        clip.addRoundRect(new RectF(0, 0, w, hgt), rad, rad, Path.Direction.CW);
         cv.save();
         cv.clipPath(clip);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFF1B2730);                                  // land, muted
-        cv.drawRect(0, 0, w, w, p);
+        p.setColor(0xFF1F2A31);
+        cv.drawRect(0, 0, w, hgt, p);
 
         if (data == null) {
             cv.restore();
@@ -235,144 +270,162 @@ final class RadarView extends View {
             p.setTextSize(15 * dp);
             p.setTypeface(Ui.regular);
             p.setTextAlign(Paint.Align.CENTER);
-            cv.drawText("המפה תופיע אחרי הבדיקה הראשונה", c, c, p);
+            cv.drawText("המפה תופיע אחרי הבדיקה הראשונה", cx, cy, p);
             return;
         }
-        float k = (float) (c / radiusKm);                        // view px per km
-        double lat = data.lat, lon = data.lon, kpp = data.kmPerPx;
-        double uwx = Geo.pixelX(lon, 7), uwy = Geo.pixelY(lat, 7);
-
-        // sea (darker) + coast
-        Path coast = new Path();
-        float minX = Float.MAX_VALUE, fy = 0, ly = 0;
-        for (int i = 0; i < Places.COAST.length; i++) {
-            double[] pt = Places.COAST[i];
-            float x = c + (float) ((Geo.pixelX(pt[1], 7) - uwx) * kpp * k);
-            float y = c + (float) ((Geo.pixelY(pt[0], 7) - uwy) * kpp * k);
-            if (i == 0) { coast.moveTo(x, y); fy = y; } else coast.lineTo(x, y);
-            minX = Math.min(minX, x);
-            ly = y;
-        }
-        Path sea = new Path(coast);
-        sea.lineTo(minX - 5000, ly);
-        sea.lineTo(minX - 5000, fy);
-        sea.close();
-        p.setColor(0xFF121C24);
-        cv.drawPath(sea, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.2f * dp);
-        p.setColor(0x4DFFFFFF);
-        cv.drawPath(coast, p);
-        p.setStyle(Paint.Style.FILL);
-
-        // distance rings, very faint
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1 * dp);
-        p.setColor(0x1AFFFFFF);
-        double ringKm = radiusKm <= 25 ? 10 : radiusKm <= 50 ? 25 : 50;
-        cv.drawCircle(c, c, (float) (ringKm * k), p);
-        p.setStyle(Paint.Style.FILL);
+        cv.save();
+        cv.scale(zoom, zoom, cx, cy);
+        float k = (float) (Math.min(w, hgt) / 2f / radiusKm);   // view px per km
+        drawMap(cv, w, hgt, cx, cy, k);
 
         // rain
         Frame f = frames.isEmpty() ? null : frames.get(Math.min(index, frames.size() - 1));
-        if (f != null) {
+        if (f != null && f.bmp != null && !f.bmp.isRecycled()) {
             float half = (float) (f.cropKm * k);
             float ox = (float) (f.shiftEastKm * k), oy = (float) (f.shiftSouthKm * k);
-            bp.setAlpha(f.forecast ? 200 : 255);
-            cv.drawBitmap(f.bmp, null, new RectF(c - half + ox, c - half + oy, c + half + ox, c + half + oy), bp);
+            bp.setAlpha(f.forecast ? 215 : 255);
+            cv.drawBitmap(f.bmp, null, new RectF(cx - half + ox, cy - half + oy, cx + half + ox, cy + half + oy), bp);
+            bp.setAlpha(255);
         }
 
-        // towns: the nearest few on the map
-        List<Object[]> towns = new ArrayList<>();
-        for (Object[] t : Places.TOWNS) {
-            double tx = (Geo.pixelX((double) t[2], 7) - uwx) * kpp;
-            double ty = (Geo.pixelY((double) t[1], 7) - uwy) * kpp;
-            double d = Math.hypot(tx, ty);
-            if (d < radiusKm * 0.08 || Math.abs(tx) > radiusKm * 0.88 || Math.abs(ty) > radiusKm * 0.88) continue;
-            towns.add(new Object[]{t[0], tx, ty, d});
-        }
-        Collections.sort(towns, (a, b) -> Double.compare((double) a[3], (double) b[3]));
-        p.setTypeface(Ui.regular);
-        p.setTextSize(11.5f * dp);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setShadowLayer(3 * dp, 0, 0, 0xCC000000);
-        for (int i = 0; i < Math.min(radiusKm > 60 ? 7 : 5, towns.size()); i++) {
-            Object[] t = towns.get(i);
-            float x = c + (float) ((double) t[1] * k), y = c + (float) ((double) t[2] * k);
-            p.setColor(0x99FFFFFF);
-            cv.drawCircle(x, y, 2.2f * dp, p);
-            p.setColor(0xCCFFFFFF);
-            cv.drawText((String) t[0], x, y - 6 * dp, p);
-        }
-        p.clearShadowLayer();
-
-        // reach of the next 15 minutes
         Nowcast.Result r = data.result;
         if (r != null && r.motionKnown && r.speedKmh > 3) {
+            // 15 minutes circle
             float reach = (float) (r.speedKmh / 4.0 * k);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1.5f * dp);
-            p.setColor(0xB3FFFFFF);
-            p.setPathEffect(new DashPathEffect(new float[]{5 * dp, 5 * dp}, 0));
-            cv.drawCircle(c, c, reach, p);
+            p.setStrokeWidth(1.6f * dp);
+            p.setColor(0xD9FFFFFF);
+            p.setPathEffect(new DashPathEffect(new float[]{6 * dp, 5 * dp}, 0));
+            cv.drawCircle(cx, cy, reach, p);
             p.setPathEffect(null);
-            p.setStyle(Paint.Style.FILL);
-            p.setTypeface(Ui.medium);
-            p.setTextSize(11 * dp);
-            p.setColor(0xE6FFFFFF);
-            p.setShadowLayer(3 * dp, 0, 0, 0xCC000000);
-            cv.drawText("15 דק׳", c, c - reach - 5 * dp, p);
-            p.clearShadowLayer();
+            pill(cv, "15 דק׳", cx, cy - reach);
+
+            // arrow from the nearest rain, in the direction it moves
+            if (r.nearestRainKm >= 1) {
+                double b = Math.toRadians(r.nearestBearingDeg);
+                float sx = cx + (float) (Math.sin(b) * r.nearestRainKm * k);
+                float sy = cy - (float) (Math.cos(b) * r.nearestRainKm * k);
+                double len = Math.min(r.speedKmh / 4.0, radiusKm * 0.35) * k;
+                double hd = Math.toRadians(r.headingDeg);
+                float ex = sx + (float) (Math.sin(hd) * len), ey = sy - (float) (Math.cos(hd) * len);
+                if (inside(sx, sy, w, hgt)) {
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeCap(Paint.Cap.ROUND);
+                    p.setStrokeJoin(Paint.Join.ROUND);
+                    p.setStrokeWidth(3.2f * dp);
+                    p.setColor(0xFFFFFFFF);
+                    cv.drawLine(sx, sy, ex, ey, p);
+                    double ang = Math.atan2(ey - sy, ex - sx);
+                    float hs = 10 * dp;
+                    Path head = new Path();
+                    head.moveTo(ex - (float) Math.cos(ang - 0.55) * hs, ey - (float) Math.sin(ang - 0.55) * hs);
+                    head.lineTo(ex, ey);
+                    head.lineTo(ex - (float) Math.cos(ang + 0.55) * hs, ey - (float) Math.sin(ang + 0.55) * hs);
+                    cv.drawPath(head, p);
+                    p.setStyle(Paint.Style.FILL);
+                    String lbl = String.format(Locale.US, "נע %s, %.0f קמ״ש", towards(r.headingDeg), r.speedKmh);
+                    float ly = sy + (ey > sy ? -18 * dp : 22 * dp);
+                    pill(cv, lbl, sx, ly);
+                }
+            }
         }
 
-        // you
-        p.setColor(0x40F4C542);
-        cv.drawCircle(c, c, 14 * dp, p);
+        // you: blue dot, white ring
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x403D8BFD);
+        cv.drawCircle(cx, cy, 16 * dp, p);
         p.setColor(0xFFFFFFFF);
-        cv.drawCircle(c, c, 7.5f * dp, p);
-        p.setColor(Ui.YELLOW);
-        cv.drawCircle(c, c, 5.5f * dp, p);
+        cv.drawCircle(cx, cy, 9.5f * dp, p);
+        p.setColor(0xFF3D8BFD);
+        cv.drawCircle(cx, cy, 7 * dp, p);
+        cv.restore();
 
-        // north
-        float nx = w - 22 * dp, ny = 16 * dp;
+        // fixed overlays: north, attribution
+        float nx = w - 20 * dp, ny = 14 * dp;
         Path n = new Path();
         n.moveTo(nx, ny);
         n.lineTo(nx + 5.5f * dp, ny + 12 * dp);
         n.lineTo(nx - 5.5f * dp, ny + 12 * dp);
         n.close();
-        p.setColor(0xCCFFFFFF);
+        p.setColor(0xD9FFFFFF);
         cv.drawPath(n, p);
         p.setTypeface(Ui.regular);
         p.setTextSize(10.5f * dp);
         p.setTextAlign(Paint.Align.CENTER);
         cv.drawText("צפון", nx, ny + 25 * dp, p);
+        p.setTextSize(9.5f * dp);
+        p.setColor(0x99FFFFFF);
+        p.setTextAlign(Paint.Align.LEFT);
+        cv.drawText(MapTiles.ATTRIBUTION, 10 * dp, hgt - 8 * dp, p);
+        cv.restore();
+    }
 
-        // time pill + progress dots
-        if (f != null) {
-            String label = f.forecast ? "בעוד " + f.minutes + " דק׳ · חיזוי"
-                    : (index == nowIndex ? "עכשיו" : String.format(Locale.US, "לפני %d דק׳", Math.abs(f.minutes)));
-            if (index == nowIndex && Math.abs(f.minutes) >= 3) label = String.format(Locale.US, "עכשיו (מכ״ם מלפני %d דק׳)", Math.abs(f.minutes));
-            p.setTypeface(Ui.medium);
-            p.setTextSize(12.5f * dp);
-            float tw = p.measureText(label);
-            float px0 = 12 * dp, py0 = w - 40 * dp;
-            p.setColor(f.forecast ? 0xE6F4C542 : 0xB3000000);
-            cv.drawRoundRect(new RectF(px0, py0, px0 + tw + 22 * dp, py0 + 28 * dp), 14 * dp, 14 * dp, p);
-            p.setColor(f.forecast ? Ui.INK : 0xFFFFFFFF);
-            p.setTextAlign(Paint.Align.LEFT);
-            cv.drawText(label, px0 + 11 * dp, py0 + 19 * dp, p);
+    private boolean inside(float x, float y, float w, float h) {
+        return x > 12 * dp && y > 12 * dp && x < w - 12 * dp && y < h - 12 * dp;
+    }
 
-            int cnt = frames.size();
-            if (cnt > 1) {
-                float gap = 9 * dp, dy0 = w - 26 * dp;
-                for (int i = 0; i < cnt; i++) {
-                    // RTL: time runs right-to-left, so the oldest frame is on the right
-                    float x = w - 16 * dp - i * gap;
-                    p.setColor(i == index ? 0xFFFFFFFF : (frames.get(i).forecast ? 0x80F4C542 : 0x66FFFFFF));
-                    cv.drawCircle(x, dy0, (i == index ? 3.6f : 2.6f) * dp, p);
-                }
+    private static String towards(double deg) {
+        String d = Nowcast.directionHe(deg);
+        switch (d) {
+            case "צפון": return "צפונה";
+            case "דרום": return "דרומה";
+            case "מזרח": return "מזרחה";
+            case "מערב": return "מערבה";
+            default: return "ל" + d;
+        }
+    }
+
+    /** A small dark label with white text, centred at (x, y). */
+    private void pill(Canvas cv, String t, float x, float y) {
+        p.setTypeface(Ui.medium);
+        p.setTextSize(11.5f * dp);
+        float tw = p.measureText(t), ph = 20 * dp;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xE6121C22);
+        cv.drawRoundRect(new RectF(x - tw / 2 - 9 * dp, y - ph / 2, x + tw / 2 + 9 * dp, y + ph / 2), ph / 2, ph / 2, p);
+        p.setColor(0xFFFFFFFF);
+        p.setTextAlign(Paint.Align.CENTER);
+        cv.drawText(t, x, y + 4 * dp, p);
+    }
+
+    /** Street map tiles under everything; zoom chosen so labels stay readable and sharp. */
+    private void drawMap(Canvas cv, float w, float hgt, float cx, float cy, float k) {
+        double lat = data.lat, lon = data.lon;
+        double s0 = k * Geo.kmPerPixel(lat, 0);                 // view px per world px at zoom 0
+        int z = (int) Math.round(Math.log(s0 / dp) / Math.log(2));
+        z = Math.max(5, Math.min(14, z));
+        double s = k * Geo.kmPerPixel(lat, z);                  // view px per world px at zoom z
+        double ux = Geo.pixelX(lon, z), uy = Geo.pixelY(lat, z);
+        double halfW = (w / 2f) / zoom / s + 256, halfH = (hgt / 2f) / zoom / s + 256;
+        int tx0 = (int) Math.floor((ux - halfW) / 256), tx1 = (int) Math.floor((ux + halfW) / 256);
+        int ty0 = (int) Math.floor((uy - halfH) / 256), ty1 = (int) Math.floor((uy + halfH) / 256);
+        boolean missing = false;
+        for (int ty = ty0; ty <= ty1; ty++) {
+            for (int tx = tx0; tx <= tx1; tx++) {
+                Bitmap t = MapTiles.get(getContext(), z, tx, ty, this::postInvalidate);
+                float left = (float) (cx + (tx * 256 - ux) * s), top = (float) (cy + (ty * 256 - uy) * s);
+                float size = (float) (256 * s);
+                if (t != null) cv.drawBitmap(t, null, new RectF(left, top, left + size + 0.5f, top + size + 0.5f), bp);
+                else missing = true;
             }
         }
-        cv.restore();
+        if (missing) drawFallbackCoast(cv, cx, cy, k);
+    }
+
+    /** While tiles load (or offline): the built-in coastline. */
+    private void drawFallbackCoast(Canvas cv, float cx, float cy, float k) {
+        double uwx = Geo.pixelX(data.lon, 7), uwy = Geo.pixelY(data.lat, 7), kpp = data.kmPerPx;
+        Path coast = new Path();
+        for (int i = 0; i < Places.COAST.length; i++) {
+            double[] pt = Places.COAST[i];
+            float x = cx + (float) ((Geo.pixelX(pt[1], 7) - uwx) * kpp * k);
+            float y = cy + (float) ((Geo.pixelY(pt[0], 7) - uwy) * kpp * k);
+            if (i == 0) coast.moveTo(x, y); else coast.lineTo(x, y);
+        }
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.2f * dp);
+        p.setColor(0x66FFFFFF);
+        cv.drawPath(coast, p);
+        p.setStyle(Paint.Style.FILL);
     }
 }
