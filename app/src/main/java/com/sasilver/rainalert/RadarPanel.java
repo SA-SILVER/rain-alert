@@ -20,7 +20,7 @@ final class RadarPanel extends LinearLayout {
     private final ImageView playBtn;
     private final TextView[] zoom = new TextView[3];
     private static final double[] RANGES = {10, 20, 45};
-    private static int rangeIndex = 1;   // shared between the card and full screen
+    private static int rangeIndex = 0;   // shared between the card and full screen; 10 km shows streets
 
     RadarPanel(Context c, boolean fullScreen, Runnable onOpenFull) {
         super(c);
