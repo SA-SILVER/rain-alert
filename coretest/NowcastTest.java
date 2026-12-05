@@ -64,6 +64,14 @@ public class NowcastTest {
         check(r.approaching, "approaching");
         check(Nowcast.directionHe(r.nearestBearingDeg).equals("מערב"), "rain is to the west");
 
+        // 1b. two cells: a near one east of the user moving away, a far one west coming in
+        double[][] two = {{UX + 6 / KM, UY, 4 / KM, 30}, {UX - 22 / KM, UY, 14 / KM, 35}};
+        r = Nowcast.analyze(moving(two, 30, 90, tLast), UX, UY, KM, now, 20);
+        System.out.printf("   two cells: eta=%d nearest=%.1fkm %s incoming=%.1fkm %s%n", r.minutesUntilRain,
+                r.nearestRainKm, Nowcast.directionHe(r.nearestBearingDeg), r.incomingKm, Nowcast.directionHe(r.incomingBearingDeg));
+        check(r.hasIncoming && Nowcast.directionHe(r.incomingBearingDeg).equals("מערב"), "incoming rain is the western cell");
+        check(Nowcast.directionHe(r.nearestBearingDeg).equals("מזרח"), "nearest rain is the eastern cell (moving away)");
+
         // 2. same cell, moving west (away)
         r = Nowcast.analyze(moving(cell, 30, 270, tLast), UX, UY, KM, now, 20);
         check(r.minutesUntilRain == -1, "moving away -> no alert (eta=" + r.minutesUntilRain + ")");

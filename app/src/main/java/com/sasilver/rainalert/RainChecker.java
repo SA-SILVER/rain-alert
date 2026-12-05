@@ -67,11 +67,13 @@ final class RainChecker {
         Prefs.setLastForecast(c, o.result.stale ? -2 : o.result.minutesUntilRain, o.result.peakDbz);
         try {
             org.json.JSONObject info = new org.json.JSONObject();
-            info.put("near", o.result.nearestRainKm);
-            info.put("bear", o.result.nearestBearingDeg);
+            boolean in = o.result.hasIncoming && o.result.minutesUntilRain > 0 && o.result.incomingKm >= 1;
+            info.put("near", in ? o.result.incomingKm : o.result.nearestRainKm);
+            info.put("bear", in ? o.result.incomingBearingDeg : o.result.nearestBearingDeg);
+            info.put("incoming", in);
             info.put("speed", o.result.motionKnown ? o.result.speedKmh : -1);
             info.put("head", o.result.headingDeg);
-            info.put("appr", o.result.approaching);
+            info.put("appr", in || o.result.approaching);
             info.put("radarAt", now - (long) (o.result.dataAgeMin * 60_000));
             Prefs.setInfo(c, info.toString());
         } catch (Exception ignored) {}
@@ -134,7 +136,12 @@ final class RainChecker {
 
     static String detailText(Nowcast.Result r) {
         StringBuilder sb = new StringBuilder();
-        if (r.nearestRainKm >= 0) {
+        if (r.hasIncoming && r.minutesUntilRain > 0 && r.incomingKm >= 1) {
+            // talk about the rain that is coming, not a nearer one that may be moving away
+            sb.append(String.format(Locale.US, "הגשם שמגיע אליך נמצא כעת %.0f ק\"מ %s", r.incomingKm, from(r.incomingBearingDeg)));
+            if (r.motionKnown && r.speedKmh > 3) sb.append(String.format(Locale.US, " ונע בכ-%.0f קמ\"ש", r.speedKmh));
+            sb.append(".");
+        } else if (r.nearestRainKm >= 0) {
             sb.append("הגשם הקרוב: ")
               .append(r.nearestRainKm < 1 ? "מעליך" :
                       String.format(Locale.US, "%.0f ק\"מ בכיוון %s", r.nearestRainKm,
@@ -150,6 +157,17 @@ final class RainChecker {
         }
         sb.append(String.format(Locale.US, "\nתמונת מכ\"ם מלפני %.0f דקות.", r.dataAgeMin));
         return sb.toString();
+    }
+
+    static String from(double bearing) {
+        String d = Nowcast.directionHe(bearing);
+        switch (d) {
+            case "צפון": return "מצפון";
+            case "דרום": return "מדרום";
+            case "מזרח": return "ממזרח";
+            case "מערב": return "ממערב";
+            default: return "מ" + d;
+        }
     }
 
     static boolean dry(Nowcast.Result r) {

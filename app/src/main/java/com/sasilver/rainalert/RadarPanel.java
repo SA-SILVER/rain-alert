@@ -123,7 +123,20 @@ final class RadarPanel extends LinearLayout {
         });
     }
 
-    void setData(RainChecker.Outcome o) { radar.setData(o); }
+    private RainChecker.Outcome lastData;
+
+    void setData(RainChecker.Outcome o) {
+        radar.setData(o);
+        if (o == lastData) return;   // fit the range only when there is a new check
+        lastData = o;
+        // make sure the rain that is coming is on the map
+        double in = radar.incomingKm();
+        if (in > 0 && in > RANGES[rangeIndex] * 0.8) {
+            int fit = rangeIndex;
+            while (fit < RANGES.length - 1 && in > RANGES[fit] * 0.8) fit++;
+            if (fit != rangeIndex) { rangeIndex = fit; radar.setRadiusKm(RANGES[fit]); styleZoom(); }
+        }
+    }
 
     private void styleZoom() {
         for (int i = 0; i < zoom.length; i++) {

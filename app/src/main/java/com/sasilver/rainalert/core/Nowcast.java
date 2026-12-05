@@ -34,6 +34,9 @@ public final class Nowcast {
         public double nearestRainKm = -1;
         /** Bearing from user to nearest rain, degrees clockwise from north. */
         public double nearestBearingDeg;
+        /** The rain that is expected to reach the user, where it is in the latest radar frame. */
+        public boolean hasIncoming;
+        public double incomingKm, incomingBearingDeg;
         /** True if the nearest rain is moving toward the user. */
         public boolean approaching;
         public int threshold;
@@ -85,7 +88,14 @@ public final class Nowcast {
             int v = maxInDisc(last, sx, sy, r / kmPerPx); // r is in km
             res.minuteDbz[m] = res.stale ? RadarColors.NONE : v;
             if (v != RadarColors.NONE && v >= thresholdDbz) {
-                if (res.minutesUntilRain < 0) res.minutesUntilRain = m;
+                if (res.minutesUntilRain < 0) {
+                    res.minutesUntilRain = m;
+                    double[] at = nearestRainInDisc(last, sx, sy, r / kmPerPx, thresholdDbz);
+                    double ix = at != null ? at[0] : sx, iy = at != null ? at[1] : sy;
+                    res.hasIncoming = true;
+                    res.incomingKm = Math.hypot(ix - ux, iy - uy) * kmPerPx;
+                    res.incomingBearingDeg = norm(Math.toDegrees(Math.atan2(ix - ux, -(iy - uy))));
+                }
                 if (res.peakDbz == RadarColors.NONE || v > res.peakDbz) res.peakDbz = v;
             }
         }
@@ -162,6 +172,23 @@ public final class Nowcast {
         res.motionKnown = true;
         res.vx = bdx / dtMin;
         res.vy = bdy / dtMin;
+    }
+
+    /** Rain pixel (>= threshold) in the disc that is closest to the disc centre, or null. */
+    static double[] nearestRainInDisc(RadarGrid g, double cx, double cy, double rPx, int threshold) {
+        int r = (int) Math.ceil(rPx);
+        int ix = (int) Math.round(cx), iy = (int) Math.round(cy);
+        double best = Double.MAX_VALUE;
+        double[] out = null;
+        for (int y = iy - r; y <= iy + r; y++) {
+            for (int x = ix - r; x <= ix + r; x++) {
+                double d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                if (d > rPx * rPx + 0.5 || d >= best) continue;
+                int v = g.at(x, y);
+                if (v != RadarColors.NONE && v >= threshold) { best = d; out = new double[]{x, y}; }
+            }
+        }
+        return out;
     }
 
     /** Max dBZ in a disc (radius in pixels), NONE if no rain. */

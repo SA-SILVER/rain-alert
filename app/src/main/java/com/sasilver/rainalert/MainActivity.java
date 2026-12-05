@@ -374,7 +374,8 @@ public class MainActivity extends Activity {
             double near = i.optDouble("near", -1), speed = i.optDouble("speed", -1);
             if (near < 0) return minutes == -2 ? "" : "אין גשם ברדיוס של כ-100 ק״מ.";
             if (near < 1) return "הגשם מעליך" + (speed > 3 ? ", נע לכיוון " + Nowcast.directionHe(i.optDouble("head")) + "." : ".");
-            String where = String.format(Locale.US, "הגשם הקרוב %.0f ק״מ %s", near, from(i.optDouble("bear")));
+            String where = String.format(Locale.US, i.optBoolean("incoming") ? "הגשם שמגיע אליך %.0f ק״מ %s" : "הגשם הקרוב %.0f ק״מ %s",
+                    near, from(i.optDouble("bear")));
             if (speed > 3) where += i.optBoolean("appr") ? ", ומתקרב." : ", ולא מתקרב.";
             else where += ".";
             return where;

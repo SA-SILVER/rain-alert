@@ -44,6 +44,7 @@ final class RadarView extends View {
     private int index, nowIndex;
     private boolean playing;
     private float zoom = 1f;                       // live pinch scale, applied until rebuild
+    private long fadeStart;
     private Listener listener;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -126,6 +127,13 @@ final class RadarView extends View {
         if (o == data) return;
         data = (o != null && o.ok && o.latest != null) ? o : null;
         build();
+    }
+
+    /** km to the rain that is coming, or -1. */
+    double incomingKm() {
+        if (data == null || data.result == null) return -1;
+        Nowcast.Result r = data.result;
+        return r.hasIncoming && r.minutesUntilRain > 0 ? r.incomingKm : -1;
     }
 
     int frameCount() { return frames.size(); }
@@ -222,8 +230,10 @@ final class RadarView extends View {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!playing || frames.size() < 2) return;
-            setIndex((index + 1) % frames.size());
-            long hold = (index == nowIndex || index == frames.size() - 1) ? 1500 : 700;
+            int next = (index + 1) % frames.size();
+            if (next == 0) fadeStart = System.currentTimeMillis();   // restart: fade in, so it doesn't look like a jump back
+            setIndex(next);
+            long hold = index == 0 ? 1100 : (index == nowIndex || index == frames.size() - 1) ? 1700 : 750;
             h.postDelayed(this, hold);
         }
     };
@@ -308,7 +318,10 @@ final class RadarView extends View {
         if (f != null && f.bmp != null && !f.bmp.isRecycled()) {
             float half = (float) (f.cropKm * k);
             float ox = (float) (f.shiftEastKm * k), oy = (float) (f.shiftSouthKm * k);
-            bp.setAlpha(f.forecast ? 215 : 255);
+            int alpha = f.forecast ? 215 : 255;
+            long since = System.currentTimeMillis() - fadeStart;
+            if (index == 0 && since < 450) { alpha = (int) (alpha * since / 450f); postInvalidateOnAnimation(); }
+            bp.setAlpha(alpha);
             cv.drawBitmap(f.bmp, null, new RectF(cx - half + ox, cy - half + oy, cx + half + ox, cy + half + oy), bp);
             bp.setAlpha(255);
         }
@@ -325,11 +338,14 @@ final class RadarView extends View {
             p.setPathEffect(null);
             pill(cv, "15 דק׳", cx, cy - reach);
 
-            // arrow from the nearest rain, in the direction it moves
-            if (r.nearestRainKm >= 1) {
-                double b = Math.toRadians(r.nearestBearingDeg);
-                float sx = cx + (float) (Math.sin(b) * r.nearestRainKm * k);
-                float sy = cy - (float) (Math.cos(b) * r.nearestRainKm * k);
+            // arrow from the rain that is coming (or else the nearest rain), in the direction it moves
+            boolean in = r.hasIncoming && r.minutesUntilRain > 0 && r.incomingKm >= 1;
+            double fromKm = in ? r.incomingKm : r.nearestRainKm, fromDeg = in ? r.incomingBearingDeg : r.nearestBearingDeg;
+            Frame shown = frames.isEmpty() ? null : frames.get(Math.min(index, frames.size() - 1));
+            if (fromKm >= 1 && (shown == null || !shown.forecast)) {
+                double b = Math.toRadians(fromDeg);
+                float sx = cx + (float) (Math.sin(b) * fromKm * k);
+                float sy = cy - (float) (Math.cos(b) * fromKm * k);
                 double len = Math.min(r.speedKmh / 4.0, radiusKm * 0.35) * k;
                 double hd = Math.toRadians(r.headingDeg);
                 float ex = sx + (float) (Math.sin(hd) * len), ey = sy - (float) (Math.cos(hd) * len);
@@ -348,7 +364,8 @@ final class RadarView extends View {
                     head.lineTo(ex - (float) Math.cos(ang + 0.55) * hs, ey - (float) Math.sin(ang + 0.55) * hs);
                     cv.drawPath(head, p);
                     p.setStyle(Paint.Style.FILL);
-                    String lbl = String.format(Locale.US, "נע %s, %.0f קמ״ש", towards(r.headingDeg), r.speedKmh);
+                    String lbl = in ? String.format(Locale.US, "מגיע אליך, %.0f קמ״ש", r.speedKmh)
+                            : String.format(Locale.US, "נע %s, %.0f קמ״ש", towards(r.headingDeg), r.speedKmh);
                     float ly = sy + (ey > sy ? -18 * dp : 22 * dp);
                     pill(cv, lbl, sx, ly);
                 }
