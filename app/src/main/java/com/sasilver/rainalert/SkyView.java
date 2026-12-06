@@ -140,7 +140,7 @@ final class SkyView extends View {
             case RAIN_SOON: {
                 if (day) drawSun(c, w * 0.24f, 124 * dp, 22 * dp);
                 else drawMoon(c, w * 0.24f, 124 * dp, 18 * dp);
-                drift(c, w, 0.3f, 186, 64, dk ? 0.25f : 0.8f, 5);
+                drift(c, w, 0.3f, 92, 52, dk ? 0.22f : 0.7f, 4);
                 // the big cloud sits on the side the rain comes from (east = right, west = left)
                 float side = Double.isNaN(bearing) ? 0.6f : (float) Math.sin(Math.toRadians(bearing));
                 float cx = w * 0.5f + side * w * 0.26f + (float) Math.sin(time * 0.5) * 6 * dp;

@@ -13,7 +13,6 @@ import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.AbsoluteSizeSpan;
-import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -374,8 +373,7 @@ public class MainActivity extends Activity {
         detail.setText(summaryLine(minutes, peak));
         detail.setVisibility(detail.getText().length() == 0 ? View.GONE : View.VISIBLE);
         long at = Prefs.lastCheckAt(this);
-        meta.setText(checking ? "בודק עכשיו..." : at == 0 ? "" :
-                "עודכן " + DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS));
+        meta.setText(checking ? "בודק עכשיו..." : at == 0 ? "" : updatedText(at, now));
 
         // cards
         offCard.setVisibility(on ? View.GONE : View.VISIBLE);
@@ -398,6 +396,14 @@ public class MainActivity extends Activity {
         renderTiles(at, now);
         renderWeek();
         verT.setText("גרסה " + versionName() + (Updater.state.isEmpty() ? "" : "  ·  " + Updater.state));
+    }
+
+    static String updatedText(long at, long now) {
+        long m = Math.max(0, (now - at) / 60_000);
+        if (m < 1) return "עודכן עכשיו";
+        if (m == 1) return "עודכן לפני דקה";
+        if (m < 60) return "עודכן לפני " + m + " דק׳";
+        return "עודכן ב-" + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at));
     }
 
     private void renderWarning(boolean on, long now) {
@@ -500,7 +506,7 @@ public class MainActivity extends Activity {
         weekEmpty.setVisibility(has ? View.GONE : View.VISIBLE);
         week.setDays(has ? days : null);
         long at = WeeklyForecast.fetchedAt(this);
-        weekCredit.setText("תחזית: Open-Meteo.com" + (at > 0 ? ", עודכנה ב-" + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)) : ""));
+        weekCredit.setText((at > 0 ? "התחזית עודכנה ב-" + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)) + ". " : "") + "מקור: Open-Meteo.com");
         if (!has) return;
         java.util.ArrayList<String> wet = new java.util.ArrayList<>();
         for (int i = 0; i < days.length; i++) if (WeeklyForecast.rainy(days[i])) wet.add(WeekView.dayName(days[i].date, i, true));

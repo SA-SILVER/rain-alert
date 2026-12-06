@@ -183,12 +183,12 @@ final class WeekView extends View {
 
     static void cloudPath(Path out, Path tmp, float cx, float cy, float s) {
         out.reset();
-        out.addRoundRect(new RectF(cx - s * 0.46f, cy, cx + s * 0.46f, cy + s * 0.26f), s * 0.13f, s * 0.13f, Path.Direction.CW);
-        tmp.reset();
-        tmp.addCircle(cx - s * 0.18f, cy + s * 0.04f, s * 0.2f, Path.Direction.CW);
-        out.op(tmp, Path.Op.UNION);
-        tmp.reset();
-        tmp.addCircle(cx + s * 0.1f, cy - s * 0.02f, s * 0.27f, Path.Direction.CW);
-        out.op(tmp, Path.Op.UNION);
+        out.addRoundRect(new RectF(cx - s * 0.46f, cy, cx + s * 0.46f, cy + s * 0.24f), s * 0.12f, s * 0.12f, Path.Direction.CW);
+        float[][] bumps = {{-0.25f, 0.05f, 0.18f}, {0.0f, -0.03f, 0.26f}, {0.26f, 0.06f, 0.17f}};
+        for (float[] k : bumps) {
+            tmp.reset();
+            tmp.addCircle(cx + k[0] * s, cy + k[1] * s, k[2] * s, Path.Direction.CW);
+            out.op(tmp, Path.Op.UNION);
+        }
     }
 }
