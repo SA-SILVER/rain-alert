@@ -55,9 +55,12 @@ public class MainActivity extends Activity {
     private TextView roofAction, insideChip;
     private ImageView refresh;
     private MinuteBarsView bars;
+    private LinearLayout heroCard;
+    private WeekView week;
+    private TextView weekSummary, weekCredit, weekEmpty;
     private RadarPanel radarPanel;
     private TextView[] tileValue = new TextView[4], tileSub = new TextView[4];
-    private boolean checking, builtDark;
+    private boolean checking, builtDark, demo;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private final Runnable refresher = new Runnable() {
@@ -94,6 +97,7 @@ public class MainActivity extends Activity {
         buildTop();
         buildCards();
         setContentView(root);
+        demo = DemoData.apply(this, getIntent());
     }
 
     private int px(float dp) { return Ui.px(this, dp); }
@@ -117,24 +121,57 @@ public class MainActivity extends Activity {
         bar.addView(gear, glp);
         col.addView(bar);
 
-        hero = Ui.text(this, "", 100, Ui.light, Ui.TEXT);
-        hero.setIncludeFontPadding(false);
-        hero.setPadding(0, px(30), 0, px(4));
-        col.addView(hero);
-        status = Ui.text(this, "", 22, Ui.regular, Ui.TEXT);
-        col.addView(status);
-        detail = Ui.text(this, "", 15, Ui.regular, Ui.SOFT);
-        detail.setPadding(0, px(2), 0, 0);
-        col.addView(detail);
-        meta = Ui.text(this, "", 13, Ui.regular, Ui.FAINT);
-        meta.setPadding(0, px(6), 0, 0);
-        col.addView(meta);
+        // the illustrated sky shows through here, then the blue hero card
+        heroCard = new LinearLayout(this);
+        heroCard.setOrientation(LinearLayout.VERTICAL);
+        heroCard.setPadding(px(22), px(20), px(22), px(16));
+        heroCard.setElevation(px(6));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = px(118);
+        col.addView(heroCard, hlp);
 
+        hero = Ui.text(this, "", 84, Ui.light, Color.WHITE);
+        hero.setIncludeFontPadding(false);
+        heroCard.addView(hero);
+        status = Ui.text(this, "", 21, Ui.regular, Color.WHITE);
+        status.setPadding(0, px(6), 0, 0);
+        heroCard.addView(status);
+        detail = Ui.text(this, "", 15, Ui.regular, 0xEBFFFFFF);
+        detail.setPadding(0, px(2), 0, 0);
+        heroCard.addView(detail);
+
+        bars = new MinuteBarsView(this);
+        bars.setOnBlue(true);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = px(16);
+        heroCard.addView(bars, blp);
+
+        LinearLayout foot = new LinearLayout(this);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        meta = Ui.text(this, "", 13, Ui.regular, 0xD9FFFFFF);
+        foot.addView(meta, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         insideChip = Ui.chip(this, "אני בפנים", R.drawable.ic_house);
+        insideChip.setTextColor(Color.WHITE);
+        android.graphics.drawable.Drawable[] cd = insideChip.getCompoundDrawablesRelative();
+        if (cd[0] != null) cd[0].setTint(Color.WHITE);
+        insideChip.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), Ui.round(0x2EFFFFFF, px(20)), Ui.round(Color.WHITE, px(20))));
         insideChip.setOnClickListener(v -> chooseInside());
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = px(14);
-        col.addView(insideChip, clp);
+        foot.addView(insideChip);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.topMargin = px(4);
+        heroCard.addView(foot, flp);
+    }
+
+    /** Hero card colours: deeper blue as the rain gets closer. */
+    private static int[] heroColors(SkyView.Mood m) {
+        switch (m) {
+            case RAIN_NOW:  return new int[]{0xFF1E4FA8, 0xFF143980};
+            case RAIN_SOON: return new int[]{0xFF1F6AC6, 0xFF164C9E};
+            case DRY_DAY:   return new int[]{0xFF2878CF, 0xFF1A58B0};
+            case DRY_NIGHT: return new int[]{0xFF34509A, 0xFF22376F};
+            default:        return new int[]{0xFF3C6188, 0xFF2A4868};
+        }
     }
 
     private void buildCards() {
@@ -172,13 +209,6 @@ public class MainActivity extends Activity {
         roofCard.addView(rr);
         col.addView(roofCard);
 
-        // next 15 minutes
-        LinearLayout mc = Ui.card(this);
-        mc.addView(Ui.cardTitle(this, "15 הדקות הקרובות"));
-        bars = new MinuteBarsView(this);
-        mc.addView(bars);
-        col.addView(mc);
-
         // radar
         LinearLayout rc = Ui.card(this);
         radarPanel = new RadarPanel(this, false, () -> startActivity(new Intent(this, RadarActivity.class)));
@@ -215,6 +245,26 @@ public class MainActivity extends Activity {
             col.addView(row);
         }
 
+        // the coming week
+        LinearLayout wc = Ui.card(this);
+        wc.addView(Ui.cardTitle(this, "תחזית גשם לשבוע"));
+        week = new WeekView(this);
+        wc.addView(week);
+        weekEmpty = Ui.text(this, "התחזית תופיע אחרי הבדיקה הראשונה, כשיש חיבור לאינטרנט.", 14, Ui.regular, Ui.SOFT);
+        wc.addView(weekEmpty);
+        weekSummary = Ui.text(this, "", 15, Ui.regular, Ui.TEXT);
+        weekSummary.setPadding(0, px(10), 0, 0);
+        wc.addView(weekSummary);
+        weekCredit = Ui.text(this, "", 12.5f, Ui.regular, Ui.FAINT);
+        weekCredit.setPadding(0, px(6), 0, 0);
+        weekCredit.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/"))); } catch (Exception ignored) {}
+        });
+        wc.addView(weekCredit);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = px(12);
+        col.addView(wc, wlp);
+
         verT = Ui.text(this, "", 12.5f, Ui.regular, Ui.FAINT);
         verT.setGravity(Gravity.CENTER);
         verT.setPadding(0, px(22), 0, 0);
@@ -240,10 +290,19 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
         ui.post(refresher);
+        if (demo) return;
         if (LocationHelper.hasPermission(this) && System.currentTimeMillis() - Prefs.lastCheckAt(this) > 2 * 60_000L) {
             manualCheck();   // opening the app = a refresh
         }
         checkUpdate(false);
+        fetchWeek();
+    }
+
+    /** Weekly forecast: only while the app is open, at most once every 3 hours, area only. */
+    private void fetchWeek() {
+        RainChecker.Outcome o = RainChecker.last;
+        if (o == null || o.result == null) return;
+        WeeklyForecast.maybeFetch(this, o.lat, o.lon, () -> ui.post(this::render));
     }
 
     @Override protected void onPause() {
@@ -263,7 +322,7 @@ public class MainActivity extends Activity {
         render();
         new Thread(() -> {
             try { RainChecker.check(getApplicationContext(), true); } catch (Throwable ignored) {}
-            ui.post(() -> { checking = false; render(); });
+            ui.post(() -> { checking = false; render(); fetchWeek(); });
         }).start();
     }
 
@@ -280,9 +339,20 @@ public class MainActivity extends Activity {
         // sky
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         boolean day = h >= 6 && h < 18;
+        Boolean demoDay = demo ? DemoData.day(getIntent()) : null;
+        if (demoDay != null) day = demoDay;
         SkyView.Mood mood = minutes == 0 ? SkyView.Mood.RAIN_NOW : minutes > 0 ? SkyView.Mood.RAIN_SOON
                 : minutes == -1 ? (day ? SkyView.Mood.DRY_DAY : SkyView.Mood.DRY_NIGHT) : SkyView.Mood.NEUTRAL;
-        sky.setMood(mood);
+        double bear = Double.NaN;
+        try {
+            JSONObject inf = new JSONObject(Prefs.info(this));
+            if (inf.optBoolean("incoming") && inf.has("bear")) bear = inf.optDouble("bear");
+        } catch (Exception ignored) {}
+        sky.setMood(mood, day, bear);
+        android.graphics.drawable.GradientDrawable hg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, heroColors(mood));
+        hg.setCornerRadius(px(28));
+        heroCard.setBackground(hg);
 
         // place
         String pl = "המיקום שלך";
@@ -326,6 +396,7 @@ public class MainActivity extends Activity {
         bars.setData(o != null ? o.result : null);
         radarPanel.setData(o);
         renderTiles(at, now);
+        renderWeek();
         verT.setText("גרסה " + versionName() + (Updater.state.isEmpty() ? "" : "  ·  " + Updater.state));
     }
 
@@ -415,6 +486,33 @@ public class MainActivity extends Activity {
             tileValue[3].setText(new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)));
             tileSub[3].setText(Prefs.enabled(this) ? "ברקע כל 5–10 דקות" : "התראות כבויות");
         }
+    }
+
+    private void renderWeek() {
+        WeeklyForecast.Day[] all = WeeklyForecast.cached(this);
+        java.util.ArrayList<WeeklyForecast.Day> list = new java.util.ArrayList<>();
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        if (all != null) for (WeeklyForecast.Day d : all) if (d.date.compareTo(today) >= 0) list.add(d);
+        WeeklyForecast.Day[] days = list.toArray(new WeeklyForecast.Day[0]);
+        boolean has = days.length > 0;
+        week.setVisibility(has ? View.VISIBLE : View.GONE);
+        weekSummary.setVisibility(has ? View.VISIBLE : View.GONE);
+        weekEmpty.setVisibility(has ? View.GONE : View.VISIBLE);
+        week.setDays(has ? days : null);
+        long at = WeeklyForecast.fetchedAt(this);
+        weekCredit.setText("תחזית: Open-Meteo.com" + (at > 0 ? ", עודכנה ב-" + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)) : ""));
+        if (!has) return;
+        java.util.ArrayList<String> wet = new java.util.ArrayList<>();
+        for (int i = 0; i < days.length; i++) if (WeeklyForecast.rainy(days[i])) wet.add(WeekView.dayName(days[i].date, i, true));
+        if (wet.isEmpty()) { weekSummary.setText("לא צפוי גשם בימים הקרובים."); return; }
+        StringBuilder sb = new StringBuilder("צפוי גשם ");
+        for (int i = 0; i < wet.size(); i++) {
+            String n = wet.get(i);
+            if (n.startsWith("יום ")) n = "ב" + n;
+            if (i > 0) sb.append(i == wet.size() - 1 ? " ו" : ", ");
+            sb.append(n);
+        }
+        weekSummary.setText(sb.append(".").toString());
     }
 
     // ---- "I'm inside" --------------------------------------------------------------------

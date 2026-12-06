@@ -23,6 +23,15 @@ final class MinuteBarsView extends View {
     private int startMin = -1;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
+    private boolean onBlue;   // drawn inside the blue hero card: white lines and text
+
+    void setOnBlue(boolean v) { onBlue = v; invalidate(); }
+
+    private int line() { return onBlue ? 0x40FFFFFF : Ui.LINE; }
+    private int faint() { return onBlue ? 0xB3FFFFFF : Ui.FAINT; }
+    private int soft() { return onBlue ? 0xE6FFFFFF : Ui.SOFT; }
+    private int track() { return onBlue ? 0x73FFFFFF : Ui.TRACK; }
+    private int strong() { return onBlue ? 0xFFFFFFFF : Ui.TEXT; }
 
     // intensity guide lines (dBZ) and their names
     private static final int[] LEVELS = {20, 30, 40};
@@ -66,23 +75,23 @@ final class MinuteBarsView extends View {
         for (int i = 0; i < LEVELS.length; i++) {
             float y = base - hgt * level(LEVELS[i]);
             p.setStyle(Paint.Style.STROKE);
-            p.setColor(Ui.LINE);
+            p.setColor(line());
             p.setPathEffect(new DashPathEffect(new float[]{3 * dp, 4 * dp}, 0));
             c.drawLine(left, y, right, y, p);
             p.setPathEffect(null);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(Ui.FAINT);
+            p.setColor(faint());
             p.setTextSize(11.5f * dp);
             p.setTextAlign(Paint.Align.LEFT);
             c.drawText(NAMES[i], 0, y + 4 * dp, p);
         }
         // baseline
-        p.setColor(Ui.TRACK);
+        p.setColor(track());
         c.drawRect(left, base, right, base + 1.2f * dp, p);
 
         // x labels: kept inside the view (now = right edge, +15 = left edge)
         p.setTextSize(12.5f * dp);
-        p.setColor(Ui.SOFT);
+        p.setColor(soft());
         float ly = base + 22 * dp;
         p.setTextAlign(Paint.Align.RIGHT);
         c.drawText("עכשיו", right, ly, p);
@@ -94,7 +103,7 @@ final class MinuteBarsView extends View {
 
         if (dbz == null) {
             p.setTextAlign(Paint.Align.CENTER);
-            p.setColor(Ui.SOFT);
+            p.setColor(soft());
             p.setTextSize(14 * dp);
             c.drawText("הנתונים יופיעו אחרי הבדיקה", (left + right) / 2, top + hgt / 2, p);
             return;
@@ -109,7 +118,7 @@ final class MinuteBarsView extends View {
 
         if (!any) {
             p.setTextAlign(Paint.Align.CENTER);
-            p.setColor(Ui.TEXT);
+            p.setColor(strong());
             p.setTextSize(15 * dp);
             c.drawText("לא צפוי גשם ברבע השעה הקרובה", (left + right) / 2, top + hgt / 2, p);
             return;
@@ -131,13 +140,13 @@ final class MinuteBarsView extends View {
         area.lineTo(right, base);
         area.close();
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(0, top, 0, base, Ui.dark ? 0xB35FB8EC : 0x995BB8F0, 0x1A2F86C8, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, top, 0, base, onBlue ? 0xA6FFFFFF : Ui.dark ? 0xB35FB8EC : 0x995BB8F0, onBlue ? 0x14FFFFFF : 0x1A2F86C8, Shader.TileMode.CLAMP));
         c.drawPath(area, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2.4f * dp);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(Ui.dark ? 0xFFDDF2FC : 0xFF1E7FD6);
+        p.setColor(onBlue ? 0xFFFFFFFF : Ui.dark ? 0xFFDDF2FC : 0xFF1E7FD6);
         c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
 
