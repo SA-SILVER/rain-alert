@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         buildCards();
         setContentView(root);
         demo = DemoData.apply(this, getIntent());
-        if (DemoData.openRadar(this, getIntent())) {
+        if (DemoData.openRadar(this, getIntent()) || DemoData.homeRadar(this, getIntent())) {
             android.location.Location l = new android.location.Location("debug");
             l.setLatitude(32.08); l.setLongitude(34.78); l.setTime(System.currentTimeMillis());
             LocationHelper.debugLocation = l;

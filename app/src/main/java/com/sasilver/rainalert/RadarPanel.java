@@ -45,6 +45,7 @@ final class RadarPanel extends LinearLayout {
             radar.setPinchEnabled(true);
             addView(radar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         } else {
+            radar.setPinchEnabled(true);   // move and zoom on the home screen too
             addView(radar);
         }
 
@@ -99,7 +100,7 @@ final class RadarPanel extends LinearLayout {
         }
         addView(bottom);
         if (!fullScreen) {
-            TextView hint = Ui.text(c, "הקש על המפה כדי לפתוח אותה במסך מלא.", 12.5f, Ui.regular, Ui.FAINT);
+            TextView hint = Ui.text(c, "גרור כדי לזוז, צבוט כדי להגדיל או להקטין, והקש לפתיחה במסך מלא.", 12.5f, Ui.regular, Ui.FAINT);
             hint.setPadding(0, px(4), 0, 0);
             addView(hint);
         } else {

@@ -85,6 +85,11 @@ final class DemoData {
         return i != null && i.getBooleanExtra("openRadar", false);
     }
 
+    static boolean homeRadar(Context c, Intent i) {
+        if ((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return false;
+        return i != null && i.getBooleanExtra("homeRadar", false);
+    }
+
     /** Hour override for the night screenshot. */
     static Boolean day(Intent i) {
         String m = i == null ? null : i.getStringExtra("demo");

@@ -23,6 +23,15 @@ adb shell pm grant com.sasilver.rainalert android.permission.ACCESS_FINE_LOCATIO
 adb shell pm grant com.sasilver.rainalert android.permission.ACCESS_COARSE_LOCATION
 adb emu geo fix 34.78 32.08
 adb shell am force-stop com.sasilver.rainalert
+adb shell am start -n com.sasilver.rainalert/.MainActivity --ez homeRadar true
+sleep 30
+adb shell input swipe 540 1900 540 900 600
+sleep 3
+adb exec-out screencap -p > shots/home-1.png
+adb shell input swipe 700 1500 300 1300 800
+sleep 8
+adb exec-out screencap -p > shots/home-2.png
+adb shell am force-stop com.sasilver.rainalert
 adb shell am start -n com.sasilver.rainalert/.MainActivity --ez openRadar true
 sleep 12
 adb emu geo fix 34.78 32.08

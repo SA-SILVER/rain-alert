@@ -282,6 +282,8 @@ final class RadarView extends View {
     boolean autoPlayAllowed() { return !reduceMotion; }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (pinch && e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null)
+            getParent().requestDisallowInterceptTouchEvent(true);   // the page doesn't scroll while you move the map
         if (pinch) scaler.onTouchEvent(e);
         if (!scaler.isInProgress()) taps.onTouchEvent(e);
         int a = e.getActionMasked();
