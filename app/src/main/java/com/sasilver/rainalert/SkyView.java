@@ -241,17 +241,12 @@ final class SkyView extends View {
         p.setAlpha(255);
     }
 
-    /** A big flat cloud with a darker underside. */
+    /** A big flat cloud in one colour (no band across it). */
     private void shadedCloud(Canvas c, float cx, float cy, float s, int topColor, int underColor) {
         WeekView.cloudPath(cloud, tmp, cx, cy, s);
         p.setStyle(Paint.Style.FILL);
         p.setColor(topColor);
         c.drawPath(cloud, p);
-        c.save();
-        c.clipPath(cloud);
-        p.setColor(underColor);
-        c.drawRect(cx - s, cy + s * 0.1f, cx + s, cy + s, p);
-        c.restore();
     }
 
     private void drawRain(Canvas c) {
