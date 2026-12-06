@@ -19,7 +19,9 @@ public class UpdateReceiver extends BroadcastReceiver {
                 Notifier.updateReady(c, confirm); // app is in the background: ask via a notification
             }
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            Updater.state = "העדכון לא הותקן – אנסה שוב בפתיחה הבאה";
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            Updater.state = "העדכון לא הותקן (קוד " + status + (msg != null && msg.length() < 60 ? ", " + msg : "")
+                    + "). הקש כאן כדי לנסות שוב";
         }
     }
 }

@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -26,6 +25,10 @@ final class Updater {
     private Updater() {}
 
     static final String LATEST = "https://api.github.com/repos/SA-SILVER/rain-alert/releases/latest";
+    /** The releases web page redirects to the newest tag. Unlike the API, it has no hourly limit per
+     *  network (mobile networks share one address among many phones, so the API limit runs out). */
+    static final String LATEST_PAGE = "https://github.com/SA-SILVER/rain-alert/releases/latest";
+    static final String ASSET = "https://github.com/SA-SILVER/rain-alert/releases/download/%s/rain-alert.apk";
     private static final long MIN_INTERVAL_MS = 60_000L;
     private static long lastCheck;
     static volatile String state = "";
@@ -56,8 +59,7 @@ final class Updater {
         Context c = ctx.getApplicationContext();
         new Thread(() -> {
             try {
-                JSONObject rel = new JSONObject(new String(download(LATEST, 1_000_000), "UTF-8"));
-                String tag = rel.getString("tag_name");                 // v1.0.N
+                String tag = latestTag();                                 // v1.0.N
                 long code = Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1));
                 if (code <= currentCode(c)) { say(l, "מעודכן", false); return; }
                 String ver = tag.substring(1);
@@ -65,13 +67,7 @@ final class Updater {
                     say(l, "גרסה " + ver + " מוכנה – תותקן כשתצא מהאפליקציה", false);
                     return;
                 }
-                String url = null;
-                JSONArray assets = rel.getJSONArray("assets");
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject as = assets.getJSONObject(i);
-                    if ("rain-alert.apk".equals(as.getString("name"))) url = as.getString("browser_download_url");
-                }
-                if (url == null || !url.startsWith("https://github.com/SA-SILVER/rain-alert/")) return;
+                String url = String.format(ASSET, tag);
                 if (!c.getPackageManager().canRequestPackageInstalls()) {
                     say(l, "יש גרסה חדשה (" + ver + ")", true);
                     return;
@@ -85,9 +81,44 @@ final class Updater {
                     installPending(c);
                 }
             } catch (Exception e) {
-                state = "";
+                say(l, "בדיקת העדכון נכשלה (" + reason(e) + "). הקש כאן כדי לנסות שוב", false);
             }
         }).start();
+    }
+
+    private static String reason(Exception e) {
+        String m = e.getMessage();
+        if (e instanceof java.net.UnknownHostException) return "אין אינטרנט";
+        if (e instanceof java.net.SocketTimeoutException) return "החיבור איטי";
+        if (m != null && m.startsWith("HTTP ")) return m;
+        return e.getClass().getSimpleName();
+    }
+
+    /** Newest release tag: from the web page redirect, or else from the API. */
+    static String latestTag() throws IOException {
+        IOException first = null;
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(LATEST_PAGE).openConnection();
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(20000);
+            h.setRequestProperty("User-Agent", "RainAlert-updater");
+            try {
+                int code = h.getResponseCode();
+                String loc = h.getHeaderField("Location");
+                if (code >= 300 && code < 400 && loc != null) {
+                    String tag = loc.substring(loc.lastIndexOf('/') + 1);
+                    if (tag.matches("v1\\.0\\.\\d+")) return tag;
+                }
+                first = new IOException("HTTP " + code);
+            } finally { h.disconnect(); }
+        } catch (IOException e) { first = e; }
+        try {
+            JSONObject rel = new JSONObject(new String(download(LATEST, 1_000_000), "UTF-8"));
+            String tag = rel.getString("tag_name");
+            if (tag.matches("v1\\.0\\.\\d+")) return tag;
+        } catch (Exception ignored) {}
+        throw first;
     }
 
     /** Installs a downloaded update, if there is one. Safe to call from the UI thread. */
