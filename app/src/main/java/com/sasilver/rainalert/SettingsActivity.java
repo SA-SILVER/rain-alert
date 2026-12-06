@@ -183,11 +183,16 @@ public class SettingsActivity extends Activity {
         section("פרטיות");
         col.addView(note("המיקום שלך לא יוצא מהטלפון. האפליקציה מורידה תמונות מכ״ם של אזור רחב ומחשבת הכול בטלפון. "
                 + "מקומות קבועים ושעות שינה נשמרים רק בטלפון. אין חשבון, פרסומות או איסוף נתונים. "
-                + "החיבורים לאינטרנט: שירות המכ״ם RainViewer, מפת הרחובות של OpenStreetMap (נשמרת בטלפון אחרי ההורדה הראשונה) ובדיקת עדכונים בגיטהאב. אף אחד מהם לא מקבל את המיקום המדויק."));
+                + "החיבורים לאינטרנט: שירות המכ״ם RainViewer, מפת הרחובות של OpenStreetMap (נשמרת בטלפון אחרי ההורדה הראשונה), תחזית השבוע מ-Open-Meteo ובדיקת עדכונים בגיטהאב. אף אחד מהם לא מקבל את המיקום המדויק. "
+                + "לתחזית השבוע נשלח רק אזור (מיקום מעוגל לכ-10 ק״מ), רק כשהאפליקציה פתוחה ולכל היותר פעם בשלוש שעות."));
         TextView credit = Ui.text(this, "נתוני מכ״ם: RainViewer", 14, Ui.medium, Ui.ACCENT_TEXT);
         credit.setPadding(0, px(6), 0, px(6));
         credit.setOnClickListener(v -> open("https://www.rainviewer.com/"));
         col.addView(credit);
+        TextView credit2 = Ui.text(this, "תחזית שבועית: Open-Meteo.com (CC BY 4.0)", 14, Ui.medium, Ui.ACCENT_TEXT);
+        credit2.setPadding(0, px(6), 0, px(6));
+        credit2.setOnClickListener(v -> open("https://open-meteo.com/"));
+        col.addView(credit2);
 
         String verName = "?";
         try { verName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
