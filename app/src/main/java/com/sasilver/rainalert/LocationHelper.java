@@ -76,7 +76,10 @@ final class LocationHelper {
 
     /** Blocking. Call from a background thread. Returns null if no location is available. */
     @SuppressWarnings("MissingPermission")
+    static volatile Location debugLocation;   // set only by the debug screenshot mode
+
     static Location get(Context c, long timeoutMs) {
+        if (debugLocation != null) return debugLocation;
         if (!hasPermission(c)) return null;
         LocationManager lm = c.getSystemService(LocationManager.class);
         List<String> ps;

@@ -26,7 +26,9 @@ adb shell am force-stop com.sasilver.rainalert
 adb shell am start -n com.sasilver.rainalert/.MainActivity --ez openRadar true
 sleep 12
 adb emu geo fix 34.78 32.08
-sleep 30
+sleep 6
+adb exec-out screencap -p > shots/radar-0.png
+sleep 24
 adb exec-out screencap -p > shots/radar-1.png
 adb shell input swipe 300 1000 800 1300 800
 sleep 6
