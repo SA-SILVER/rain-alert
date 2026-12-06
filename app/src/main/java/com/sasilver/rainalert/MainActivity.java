@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
         buildCards();
         setContentView(root);
         demo = DemoData.apply(this, getIntent());
+        if (DemoData.openRadar(this, getIntent())) ui.postDelayed(() -> startActivity(new Intent(this, RadarActivity.class)), 25_000);
     }
 
     private int px(float dp) { return Ui.px(this, dp); }

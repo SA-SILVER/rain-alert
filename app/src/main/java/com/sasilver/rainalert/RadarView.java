@@ -44,6 +44,11 @@ final class RadarView extends View {
     private int index, nowIndex;
     private boolean playing;
     private float zoom = 1f;                       // live pinch scale, applied until rebuild
+    private double panE, panS;                     // full screen: view centre is this far east / south of you (km)
+    private double builtPan;                       // pan distance the rain pictures were made for
+    private boolean dragged;
+    private final RectF locateBtn = new RectF();
+    static final double MAX_PAN_KM = 150;
     private long fadeStart;
     private Listener listener;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -73,7 +78,20 @@ final class RadarView extends View {
         taps = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
+                if (panned() && locateBtn.contains(e.getX(), e.getY())) { recenter(); return true; }
                 if (listener != null) listener.onTap();
+                return true;
+            }
+            @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (!pinch || data == null) return false;
+                double k = Math.min(getWidth(), getHeight()) / 2.0 / radiusKm * zoom;   // px per km on screen
+                panE += dx / k;
+                panS += dy / k;
+                double d = Math.hypot(panE, panS);
+                if (d > MAX_PAN_KM) { panE *= MAX_PAN_KM / d; panS *= MAX_PAN_KM / d; }
+                dragged = true;
+                getParent().requestDisallowInterceptTouchEvent(true);
+                invalidate();
                 return true;
             }
         });
@@ -113,6 +131,14 @@ final class RadarView extends View {
     }
 
     void setListener(Listener l) { listener = l; }
+
+    boolean panned() { return Math.abs(panE) > 0.05 || Math.abs(panS) > 0.05; }
+
+    /** Back to your location. */
+    void recenter() {
+        panE = panS = 0;
+        if (builtPan > radiusKm * 0.5) build(); else invalidate();
+    }
     void setSquare(boolean s) { square = s; requestLayout(); }
     void setPinchEnabled(boolean on) { pinch = on; }
 
@@ -181,7 +207,8 @@ final class RadarView extends View {
         boolean drizzle = r != null && r.threshold <= 10;
         long nowMs = System.currentTimeMillis();
         int viewPx = Math.max(getWidth(), Math.round(360 * dp));
-        double margin = 6;
+        double margin = 6 + Math.hypot(panE, panS);
+        builtPan = Math.hypot(panE, panS);
 
         List<RadarGrid> g = data.frames != null ? data.frames : Collections.singletonList(data.latest);
         for (RadarGrid grid : g) {
@@ -257,6 +284,11 @@ final class RadarView extends View {
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (pinch) scaler.onTouchEvent(e);
         if (!scaler.isInProgress()) taps.onTouchEvent(e);
+        int a = e.getActionMasked();
+        if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && dragged) {
+            dragged = false;
+            if (data != null && Math.hypot(panE, panS) > builtPan + radiusKm * 0.3) build();
+        }
         return true;
     }
 
@@ -309,8 +341,11 @@ final class RadarView extends View {
             return;
         }
         cv.save();
-        cv.scale(zoom, zoom, cx, cy);
+        cv.scale(zoom, zoom, w / 2f, hgt / 2f);
         float k = (float) (Math.min(w, hgt) / 2f / radiusKm);   // view px per km
+        float vcx = cx, vcy = cy;                                 // view centre (zoom pivot)
+        cx = (float) (vcx - panE * k);                            // from here on: you, on the map
+        cy = (float) (vcy - panS * k);
         drawMap(cv, w, hgt, cx, cy, k);
 
         // rain
@@ -349,7 +384,7 @@ final class RadarView extends View {
                 double len = Math.min(r.speedKmh / 4.0, radiusKm * 0.35) * k;
                 double hd = Math.toRadians(r.headingDeg);
                 float ex = sx + (float) (Math.sin(hd) * len), ey = sy - (float) (Math.cos(hd) * len);
-                if (inside(sx, sy, w, hgt)) {
+                if (inside(vcx + (sx - vcx) * zoom, vcy + (sy - vcy) * zoom, w, hgt)) {
                     p.setStyle(Paint.Style.STROKE);
                     p.setStrokeCap(Paint.Cap.ROUND);
                     p.setStrokeJoin(Paint.Join.ROUND);
@@ -399,7 +434,33 @@ final class RadarView extends View {
         p.setColor(Ui.dark ? 0x99FFFFFF : 0x9914262F);
         p.setTextAlign(Paint.Align.LEFT);
         cv.drawText(MapTiles.ATTRIBUTION, 10 * dp, hgt - 8 * dp, p);
+        if (panned()) drawLocate(cv, w, hgt);
+        else locateBtn.setEmpty();
         cv.restore();
+    }
+
+    /** Round "back to my location" button, bottom right. */
+    private void drawLocate(Canvas cv, float w, float hgt) {
+        float r = 22 * dp, bx = w - 16 * dp - r, by = hgt - 28 * dp - r;
+        locateBtn.set(bx - r - 6 * dp, by - r - 6 * dp, bx + r + 6 * dp, by + r + 6 * dp);   // 56dp touch area
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Ui.dark ? 0xF2223038 : 0xF7FFFFFF);
+        cv.drawCircle(bx, by, r, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1 * dp);
+        p.setColor(Ui.dark ? 0x33FFFFFF : 0x2614262F);
+        cv.drawCircle(bx, by, r, p);
+        p.setStrokeWidth(2 * dp);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(0xFF3D8BFD);
+        cv.drawCircle(bx, by, 7 * dp, p);
+        float a = 9 * dp, b = 12.5f * dp;
+        cv.drawLine(bx, by - b, bx, by - a, p);
+        cv.drawLine(bx, by + a, bx, by + b, p);
+        cv.drawLine(bx - b, by, bx - a, by, p);
+        cv.drawLine(bx + a, by, bx + b, by, p);
+        p.setStyle(Paint.Style.FILL);
+        cv.drawCircle(bx, by, 3 * dp, p);
     }
 
     private boolean inside(float x, float y, float w, float h) {
@@ -439,8 +500,9 @@ final class RadarView extends View {
         double s = k * Geo.kmPerPixel(lat, z);                  // view px per world px at zoom z
         double ux = Geo.pixelX(lon, z), uy = Geo.pixelY(lat, z);
         double halfW = (w / 2f) / zoom / s + 256, halfH = (hgt / 2f) / zoom / s + 256;
-        int tx0 = (int) Math.floor((ux - halfW) / 256), tx1 = (int) Math.floor((ux + halfW) / 256);
-        int ty0 = (int) Math.floor((uy - halfH) / 256), ty1 = (int) Math.floor((uy + halfH) / 256);
+        double vx = ux + (w / 2f - cx) / s, vy = uy + (hgt / 2f - cy) / s;   // world px at the view centre
+        int tx0 = (int) Math.floor((vx - halfW) / 256), tx1 = (int) Math.floor((vx + halfW) / 256);
+        int ty0 = (int) Math.floor((vy - halfH) / 256), ty1 = (int) Math.floor((vy + halfH) / 256);
         boolean missing = false;
         for (int ty = ty0; ty <= ty1; ty++) {
             for (int tx = tx0; tx <= tx1; tx++) {

@@ -17,6 +17,27 @@ shoot() {
   adb exec-out screencap -p > "shots/$2-end.png"
 }
 for m in soon now dry night; do shoot "$m" "light-$m"; done
+# full-screen radar with real data: drag test
+adb shell cmd uimode night no
+adb shell pm grant com.sasilver.rainalert android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.sasilver.rainalert android.permission.ACCESS_COARSE_LOCATION
+adb emu geo fix 34.78 32.08
+adb shell am force-stop com.sasilver.rainalert
+adb shell am start -n com.sasilver.rainalert/.MainActivity --ez openRadar true
+sleep 12
+adb emu geo fix 34.78 32.08
+sleep 30
+adb exec-out screencap -p > shots/radar-1.png
+adb shell input swipe 300 1000 800 1300 800
+sleep 6
+adb exec-out screencap -p > shots/radar-2.png
+adb shell input swipe 700 1000 200 900 800
+adb shell input swipe 700 1000 200 900 800
+sleep 8
+adb exec-out screencap -p > shots/radar-3.png
+adb shell input tap 960 1750
+sleep 3
+adb exec-out screencap -p > shots/radar-4.png
 adb shell cmd uimode night yes
 sleep 3
 shoot soon dark-soon

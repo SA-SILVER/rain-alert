@@ -79,6 +79,12 @@ final class DemoData {
         return true;
     }
 
+    /** Debug only: open the full-screen radar a little after start (real data), for screenshots. */
+    static boolean openRadar(Context c, Intent i) {
+        if ((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) return false;
+        return i != null && i.getBooleanExtra("openRadar", false);
+    }
+
     /** Hour override for the night screenshot. */
     static Boolean day(Intent i) {
         String m = i == null ? null : i.getStringExtra("demo");

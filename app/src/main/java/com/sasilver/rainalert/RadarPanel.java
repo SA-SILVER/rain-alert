@@ -103,7 +103,7 @@ final class RadarPanel extends LinearLayout {
             hint.setPadding(0, px(4), 0, 0);
             addView(hint);
         } else {
-            TextView hint = Ui.text(c, "צבוט כדי להגדיל או להקטין.", 12.5f, Ui.regular, Ui.FAINT);
+            TextView hint = Ui.text(c, "גרור כדי לזוז על המפה, וצבוט כדי להגדיל או להקטין.", 12.5f, Ui.regular, Ui.FAINT);
             hint.setPadding(0, px(4), 0, 0);
             addView(hint);
         }
