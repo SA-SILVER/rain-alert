@@ -25,7 +25,7 @@ adb emu geo fix 34.78 32.08
 adb shell am force-stop com.sasilver.rainalert
 adb shell am start -n com.sasilver.rainalert/.MainActivity --ez homeRadar true
 sleep 30
-adb shell input swipe 540 1900 540 900 600
+adb shell input swipe 540 1500 540 400 600
 sleep 3
 adb exec-out screencap -p > shots/home-1.png
 adb shell input swipe 700 1500 300 1300 800
