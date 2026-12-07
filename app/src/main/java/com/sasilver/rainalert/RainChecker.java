@@ -5,6 +5,7 @@ import android.location.Location;
 
 import com.sasilver.rainalert.core.AlertPolicy;
 import com.sasilver.rainalert.core.Nowcast;
+import com.sasilver.rainalert.core.RadarRange;
 import com.sasilver.rainalert.core.RadarColors;
 import com.sasilver.rainalert.core.RadarGrid;
 
@@ -45,7 +46,10 @@ final class RainChecker {
         }
         try {
             RadarClient.Frames f = RadarClient.load(loc.getLatitude(), loc.getLongitude());
-            Nowcast.Result r = Nowcast.analyze(f.grids, f.ux, f.uy, f.kmPerPx, now / 1000, Prefs.threshold(c));
+            double lat = loc.getLatitude(), lon = loc.getLongitude();
+            Nowcast.Result r = Nowcast.analyze(f.grids, f.ux, f.uy, f.kmPerPx, now / 1000,
+                    RadarRange.threshold(Prefs.threshold(c), lat, lon));
+            r.farFromRadar = RadarRange.far(lat, lon);
             o.result = r;
             o.latest = f.grids.get(f.grids.size() - 1);
             o.frames = f.grids;
@@ -127,6 +131,8 @@ final class RainChecker {
     static String statusText(Nowcast.Result r) {
         if (r.stale) return "נתוני המכ\"ם לא עדכניים כרגע";
         String kind = Nowcast.intensityHe(r.peakDbz);
+        // far from the radar a weak echo can be real rain: don't call it drizzle or light rain
+        if (r.farFromRadar && r.peakDbz != RadarColors.NONE && r.peakDbz < 30) kind = "גשם";
         if (r.minutesUntilRain == 0) return "יורד " + (kind.isEmpty() ? "גשם" : kind) + " באזורך עכשיו";
         if (r.minutesUntilRain > 0) {
             return (kind.isEmpty() ? "גשם" : kind) + " צפוי בעוד כ-" + r.minutesUntilRain + " דקות";
@@ -155,6 +161,8 @@ final class RainChecker {
         } else {
             sb.append("אין גשם ברדיוס של כ-100 ק\"מ.");
         }
+        if (r.farFromRadar && r.minutesUntilRain >= 0)
+            sb.append("\nהמכ\"ם רחוק מכאן, ולכן ייתכן שהגשם חזק יותר ממה שמוצג.");
         sb.append(String.format(Locale.US, "\nתמונת מכ\"ם מלפני %.0f דקות.", r.dataAgeMin));
         return sb.toString();
     }

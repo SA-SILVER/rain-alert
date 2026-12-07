@@ -3,6 +3,7 @@ name: build-apk
 on:
   push:
     branches: [main]
+    paths-ignore: ['channel/**']
   workflow_dispatch:
 
 permissions:
@@ -94,7 +95,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: התראת גשם 1.0.${{ github.run_number }}
+          name: איפה הגשם 1.0.${{ github.run_number }} (בדיקה)
           body: "להתקנה בטלפון: להוריד את rain-alert.apk ולפתוח אותו."
           files: rain-alert.apk
-          make_latest: true
+          # a test build: only phones with "test versions" get it, until it is approved in channel/stable.txt
+          prerelease: true
+          make_latest: false

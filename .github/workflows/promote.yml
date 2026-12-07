@@ -1,0 +1,30 @@
+name: approve-for-everyone
+
+# A build becomes the version everyone gets when its tag is written in channel/stable.txt.
+on:
+  push:
+    branches: [main]
+    paths: ['channel/stable.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Mark as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(tr -d ' \r\n' < channel/stable.txt)
+          echo "$TAG" | grep -Eq '^v1\.0\.[0-9]+$' || { echo "::error::bad tag '$TAG'"; exit 1; }
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "איפה הגשם ${TAG#v}"
+          echo "::notice::$TAG is now the version everyone gets"
+      - name: Does the releases feed list test builds?
+        run: |
+          curl -s https://github.com/${GITHUB_REPOSITORY}/releases.atom | grep -o '/releases/tag/v1\.0\.[0-9]*' | sort -u | tr '\n' ' ' > feed.txt
+          echo "::notice::feed tags: $(cat feed.txt)"

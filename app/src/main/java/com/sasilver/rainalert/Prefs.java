@@ -33,6 +33,9 @@ final class Prefs {
     static long roofUntil(Context c) { return sp(c).getLong("roofUntil", 0); }
     static void setRoofUntil(Context c, long v) { sp(c).edit().putLong("roofUntil", v).apply(); }
 
+    /** Developer channel: get each new build before everyone else. */
+    static boolean beta(Context c) { return sp(c).getBoolean("beta", false); }
+    static void setBeta(Context c, boolean v) { sp(c).edit().putBoolean("beta", v).apply(); }
     static boolean sleepOn(Context c) { return sp(c).getBoolean("sleepOn", false); }
     static void setSleepOn(Context c, boolean v) { sp(c).edit().putBoolean("sleepOn", v).apply(); }
     static int sleepFrom(Context c) { return sp(c).getInt("sleepFrom", 23 * 60); }

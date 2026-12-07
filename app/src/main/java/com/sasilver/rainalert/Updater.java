@@ -28,6 +28,9 @@ final class Updater {
     /** The releases web page redirects to the newest tag. Unlike the API, it has no hourly limit per
      *  network (mobile networks share one address among many phones, so the API limit runs out). */
     static final String LATEST_PAGE = "https://github.com/SA-SILVER/rain-alert/releases/latest";
+    /** Every release, including test builds not yet approved for everyone (web feed, no API limit). */
+    static final String FEED = "https://github.com/SA-SILVER/rain-alert/releases.atom";
+    static final String INSTALL_LINK = "https://github.com/SA-SILVER/rain-alert/releases/latest/download/rain-alert.apk";
     static final String ASSET = "https://github.com/SA-SILVER/rain-alert/releases/download/%s/rain-alert.apk";
     private static final long MIN_INTERVAL_MS = 60_000L;
     private static long lastCheck;
@@ -60,6 +63,10 @@ final class Updater {
         new Thread(() -> {
             try {
                 String tag = latestTag();                                 // v1.0.N
+                if (Prefs.beta(c)) {
+                    String b = newestInFeed();
+                    if (b != null && num(b) > num(tag)) tag = b;
+                }
                 long code = Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1));
                 if (code <= currentCode(c)) { say(l, "מעודכן", false); return; }
                 String ver = tag.substring(1);
@@ -84,6 +91,21 @@ final class Updater {
                 say(l, "בדיקת העדכון נכשלה (" + reason(e) + "). הקש כאן כדי לנסות שוב", false);
             }
         }).start();
+    }
+
+    static long num(String tag) {
+        try { return Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1)); } catch (Exception e) { return -1; }
+    }
+
+    /** Highest v1.0.N in the releases feed (test builds included), or null. */
+    static String newestInFeed() {
+        try {
+            String xml = new String(download(FEED, 2_000_000), "UTF-8");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("/releases/tag/(v1\\.0\\.\\d+)").matcher(xml);
+            String best = null;
+            while (m.find()) if (best == null || num(m.group(1)) > num(best)) best = m.group(1);
+            return best;
+        } catch (Exception e) { return null; }
     }
 
     private static String reason(Exception e) {
@@ -161,7 +183,8 @@ final class Updater {
             h.setConnectTimeout(15000);
             h.setReadTimeout(30000);
             h.setRequestProperty("User-Agent", "RainAlert-updater");
-            h.setRequestProperty("Accept", url.contains("api.github.com") ? "application/vnd.github+json" : "application/octet-stream");
+            h.setRequestProperty("Accept", url.contains("api.github.com") ? "application/vnd.github+json"
+                    : url.endsWith(".atom") ? "application/atom+xml" : "application/octet-stream");
             try {
                 int code = h.getResponseCode();
                 if (code >= 300 && code < 400) {

@@ -19,6 +19,8 @@ public final class Nowcast {
         public int minutesUntilRain = -1;
         /** Strongest dBZ expected at the user in the lookahead window (NONE if dry). */
         public int peakDbz = RadarColors.NONE;
+        /** Far from the radar: rain probably stronger than it looks (set by the caller). */
+        public boolean farFromRadar;
         /** dBZ at the user's position in the latest frame. */
         public int dbzAtUserLatest = RadarColors.NONE;
         /** Age of the latest radar frame in minutes. */

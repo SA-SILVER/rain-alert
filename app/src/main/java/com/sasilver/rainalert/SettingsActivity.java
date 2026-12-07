@@ -38,7 +38,7 @@ public class SettingsActivity extends Activity {
     private static final int REQ_PERMS = 10, REQ_BG = 11;
 
     private LinearLayout col, placesList, logList;
-    private Switch alertsSwitch, sleepSwitch;
+    private Switch alertsSwitch, sleepSwitch, betaSwitch;
     private TextView[] sens = new TextView[3], modes = new TextView[2], reminds = new TextView[4], themes = new TextView[3];
     private TextView sleepTimes, batteryState, bgState, verT, bgStatus;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -117,6 +117,7 @@ public class SettingsActivity extends Activity {
         int[] sv2 = {10, 20, 30};
         col.addView(segmented(sl, sens, i -> { Prefs.setThreshold(this, sv2[i]); render(); }));
 
+        col.addView(note("ברמת הגולן, בגליל העליון ובערבה המכ״ם רחוק ורואה את הגשם חלש מהמציאות, ולכן שם הרגישות עולה לבד."));
         col.addView(label("תזכורת כשהגשם ממשיך"));
         int[] rv = {0, 15, 30, 60};
         col.addView(segmented(new String[]{"כבוי", "15 דק׳", "30 דק׳", "שעה"}, reminds,
@@ -164,6 +165,20 @@ public class SettingsActivity extends Activity {
             }
         });
         col.addView(row("הודעת רקע", "אנדרואיד מציג הודעה שקטה כל עוד הבדיקה פועלת. אפשר לכבות אותה, וההתראות על גשם ימשיכו להגיע.", hide));
+
+        // share and updates
+        section("שיתוף ועדכונים");
+        col.addView(note("שלח לבני משפחה קישור להתקנה. מי שמתקין מקבל את כל העדכונים לבד, ואין לך גישה למיקום או להגדרות שלו."));
+        android.widget.Button share = Ui.button(this, "שליחת קישור להתקנה", true);
+        share.setOnClickListener(v -> shareApp());
+        col.addView(share);
+        betaSwitch = sw();
+        betaSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (binding) return;
+            Prefs.setBeta(this, on);
+            Updater.check(this, true, null);
+        });
+        col.addView(row("גרסאות בדיקה", "מקבל כל גרסה חדשה מיד, לפני כולם. מיועד למי שבונה את האפליקציה.", betaSwitch));
 
         // log of recent alert decisions
         section("יומן התראות");
@@ -219,6 +234,7 @@ public class SettingsActivity extends Activity {
         binding = true;
         alertsSwitch.setChecked(Prefs.enabled(this));
         sleepSwitch.setChecked(Prefs.sleepOn(this));
+        betaSwitch.setChecked(Prefs.beta(this));
         binding = false;
         int th = Prefs.threshold(this);
         selectSeg(sens, th == 10 ? 0 : th == 30 ? 2 : 1);
@@ -272,6 +288,15 @@ public class SettingsActivity extends Activity {
     // ---- building blocks ---------------------------------------------------------------
 
     private int px(float dp) { return Ui.px(this, dp); }
+
+    private void shareApp() {
+        String text = "איפה הגשם – התראה בטלפון כשגשם עומד להתחיל במקום שבו אתה נמצא.\n"
+                + "להתקנה (אנדרואיד): " + Updater.INSTALL_LINK + "\n"
+                + "בהתקנה הראשונה צריך לאשר התקנה מהדפדפן, ואם Play Protect שואל לבחור \"התקן בכל זאת\". "
+                + "אחר כך האפליקציה מתעדכנת לבד.";
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        try { startActivity(Intent.createChooser(i, "שליחת קישור להתקנה")); } catch (Exception ignored) {}
+    }
 
     private void section(String s) {
         TextView t = Ui.text(this, s, 15, Ui.medium, Ui.ACCENT_TEXT);
